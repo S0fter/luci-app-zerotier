@@ -309,6 +309,7 @@ return view.extend({
 		const SVG_NS = 'http://www.w3.org/2000/svg';
 		const networkList = Array.isArray(networks) ? networks : [];
 		const peerList = Array.isArray(peers) ? peers : [];
+		const pingResults = this._pingResults || (this._pingResults = {});
 		const nodeText = String(nodeInfo || '');
 		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
 		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
@@ -473,7 +474,7 @@ return view.extend({
 					'font-size': detailFont,
 					'font-weight': 600,
 					'cursor': 'pointer'
-				}, ip);
+				}, ip + (pingResults[card.peerId + '|' + ip] >= 3 ? ' ✓' : ''));
 				ipText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
 				ipText.addEventListener('mouseenter', function() {
 					cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
@@ -493,6 +494,7 @@ return view.extend({
 					callPingPeer(card.peerId, ip).then(function(res) {
 						const result = res?.zerotier || res || {};
 						const received = Number(result.received) || 0;
+						pingResults[card.peerId + '|' + ip] = received;
 						if (received >= 3) {
 							ipText.textContent = ip + ' ✓';
 							ipText.setAttribute('fill', 'var(--success-color-high, #299d55)');
@@ -502,6 +504,7 @@ return view.extend({
 							ipText.setAttribute('fill', 'var(--warn-color-high, #c58b22)');
 						}
 					}).catch(function() {
+						pingResults[card.peerId + '|' + ip] = 0;
 						ipText.textContent = ip + ' (?)';
 						ipText.setAttribute('fill', 'var(--error-color-high, #c44)');
 					}).finally(function() {
