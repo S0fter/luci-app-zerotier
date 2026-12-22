@@ -302,11 +302,22 @@ return view.extend({
 		const nodeText = String(nodeInfo || '');
 		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
 		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
-		const width = 1060;
-		const nodeWidth = 300;
+		const density = peerList.length <= 16 ? 'comfortable' :
+			peerList.length <= 32 ? 'balanced' : 'compact';
+		const nodeWidth = density === 'comfortable' ? 340 :
+			density === 'balanced' ? 320 : 300;
+		const titleFont = density === 'comfortable' ? 15 :
+			density === 'balanced' ? 14 : 13;
+		const detailFont = density === 'comfortable' ? 13 :
+			density === 'balanced' ? 12 : 11;
+		const titleLineHeight = density === 'comfortable' ? 18 :
+			density === 'balanced' ? 17 : 15;
+		const detailLineHeight = density === 'comfortable' ? 16 :
+			density === 'balanced' ? 15 : 14;
 		const leftX = 24;
-		const centerX = 380;
-		const rightX = 736;
+		const centerX = leftX + nodeWidth + 56;
+		const rightX = centerX + nodeWidth + 56;
+		const width = rightX + nodeWidth + 24;
 		const topY = 42;
 		const rowGap = 18;
 		const elements = [];
@@ -386,11 +397,12 @@ return view.extend({
 			const detail = isNetwork ?
 				[item.network_id, item.device_name, item.ip_address, item.status].filter(Boolean).join(' · ') :
 				[item.role, item.link, item.latency ? item.latency + ' ms' : null, item.path].filter(Boolean).join(' · ');
-			const titleLines = wrapText(title, 34);
+			const titleLines = wrapText(title, density === 'comfortable' ? 36 : 34);
 			const detailLines = wrapText(detail || (isNetwork ?
-				_('Network status unavailable') : _('Peer details unavailable')), 42);
-			const lines = titleLines.length + detailLines.length;
-			const height = Math.max(66, 30 + lines * 15);
+				_('Network status unavailable') : _('Peer details unavailable')),
+				density === 'comfortable' ? 46 : 42);
+			const height = Math.max(density === 'comfortable' ? 78 : 66,
+				34 + titleLines.length * titleLineHeight + detailLines.length * detailLineHeight);
 			let state;
 
 			if (isNetwork)
@@ -431,12 +443,13 @@ return view.extend({
 			}, null));
 			addText(group, card.x + 30, card.y + 22, card.titleLines, {
 				fill: 'var(--text-color-high, currentColor)',
-				'font-size': 13, 'font-weight': 600
-			}, 15);
-			addText(group, card.x + 16, card.y + 27 + card.titleLines.length * 15, card.detailLines, {
+				'font-size': titleFont, 'font-weight': 600
+			}, titleLineHeight);
+			addText(group, card.x + 16,
+				card.y + 29 + card.titleLines.length * titleLineHeight, card.detailLines, {
 				fill: 'var(--text-color-medium, currentColor)',
-				'font-size': 11
-			}, 14);
+				'font-size': detailFont
+			}, detailLineHeight);
 			elements.push(group);
 		}
 
@@ -467,7 +480,8 @@ return view.extend({
 		const localDetails = [nodeId, nodeState, localAddresses].filter(Boolean).join(' · ');
 		const localTitleLines = wrapText(localTitle, 34);
 		const localLines = wrapText(localDetails || _('Node details unavailable'), 42);
-		const localHeight = Math.max(66, 30 + (localTitleLines.length + localLines.length) * 15);
+		const localHeight = Math.max(density === 'comfortable' ? 78 : 66,
+			34 + localTitleLines.length * titleLineHeight + localLines.length * detailLineHeight);
 		const localCard = {
 			x: centerX, y: 0, width: nodeWidth, height: localHeight,
 			titleLines: localTitleLines,
@@ -494,11 +508,11 @@ return view.extend({
 
 		elements.push(svgElement('text', {
 			x: leftX, y: 23, fill: 'var(--text-color-high, currentColor)',
-			'font-size': 13, 'font-weight': 600
+			'font-size': titleFont, 'font-weight': 600
 		}, _('Joined networks')));
 		elements.push(svgElement('text', {
 			x: rightX, y: 23, fill: 'var(--text-color-high, currentColor)',
-			'font-size': 13, 'font-weight': 600
+			'font-size': titleFont, 'font-weight': 600
 		}, _('Observed peers')));
 
 		networkCards.forEach(function(card) {
