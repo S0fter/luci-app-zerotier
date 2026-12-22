@@ -295,10 +295,130 @@ return view.extend({
 		}, this));
 	},
 
+	renderTopology(networks, peers, nodeInfo) {
+		const networkList = Array.isArray(networks) ? networks : [];
+		const peerList = Array.isArray(peers) ? peers : [];
+		const nodeText = String(nodeInfo || '');
+		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
+		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
+		const height = Math.max(360, Math.max(networkList.length, peerList.length, 1) * 86 + 70);
+		const centerY = Math.round(height / 2);
+		const elements = [];
+		const leftX = 24, centerX = 370, rightX = 716;
+		const nodeWidth = 260, nodeHeight = 58;
+
+		function addNode(x, y, title, detail, state, key) {
+			const active = state === true;
+			const fill = state === false ? 'var(--background-color-low, #f5f5f5)' : 'var(--background-color-high, #fff)';
+			const stroke = state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)';
+			elements.push(E('g', { 'data-node': key }, [
+				E('rect', {
+					x: x, y: y, width: nodeWidth, height: nodeHeight, rx: 8,
+					fill: fill, stroke: stroke, 'stroke-width': 1.5
+				}),
+				E('circle', {
+					cx: x + 18, cy: y + 19, r: 5,
+					fill: state === true ? 'var(--success-color, #299d57)' :
+						state === false ? 'var(--error-color, #c44)' : 'var(--gray-500, #888)'
+				}),
+				E('text', {
+					x: x + 32, y: y + 23,
+					fill: 'var(--primary-color-high, currentColor)',
+					'font-size': 14, 'font-weight': 600
+				}, title),
+				E('text', {
+					x: x + 18, y: y + 43,
+					fill: 'var(--secondary-color, #777)',
+					'font-size': 11
+				}, detail)
+			]));
+		}
+
+		function addLink(x1, y1, x2, y2, state) {
+			elements.push(E('line', {
+				x1: x1, y1: y1, x2: x2, y2: y2,
+				stroke: state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)',
+				' stroke-width': 2,
+				' stroke-dasharray': state === null ? '5 5' : null
+			}));
+		}
+
+		elements.push(E('text', { x: leftX, y: 22, fill: 'currentColor', 'font-size': 13, 'font-weight': 600 }, _('Joined networks')));
+		elements.push(E('text', { x: rightX, y: 22, fill: 'currentColor', 'font-size': 13, 'font-weight': 600 }, _('Observed peers')));
+
+		const networkY = networkList.map((item, index) => 40 + index * 86);
+		const peerY = peerList.map((item, index) => 40 + index * 86);
+		networkList.forEach((item, index) => {
+			const y = networkY[index];
+			const ok = item.status === 'OK';
+			const name = item.name || item.network_id || _('Unnamed network');
+			const detail = [ item.network_id, item.device_name, item.ip_address, item.status ].filter(Boolean).join(' · ');
+			addLink(leftX + nodeWidth, y + nodeHeight / 2, centerX, centerY, ok);
+			addNode(leftX, y, name, detail || _('Network status unavailable'), ok, 'network-' + index);
+		});
+
+		peerList.forEach((item, index) => {
+			const y = peerY[index];
+			const direct = item.link === 'DIRECT';
+			const detail = [
+				item.role,
+				item.link,
+				item.latency ? item.latency + ' ms' : null,
+				item.path
+			].filter(Boolean).join(' · ');
+			addLink(centerX + nodeWidth, centerY, rightX, y + nodeHeight / 2, direct);
+			addNode(rightX, y, item.address || _('Unknown peer'), detail || _('Peer details unavailable'), direct, 'peer-' + index);
+		});
+
+		addNode(centerX, centerY, _('This ZeroTier node'), [ nodeId, nodeState ].filter(Boolean).join(' · '), nodeInfo ? true : null, 'local');
+
+		const svg = E('svg', {
+			xmlns: 'http://www.w3.org/2000/svg',
+			viewBox: '0 0 1000 ' + height,
+			role: 'img',
+			'aria-label': _('ZeroTier network topology'),
+			style: 'display:block;width:100%;min-width:760px;height:auto'
+		}, elements);
+
+		const summary = E('div', { class: 'cbi-map-descr' }, _('%d joined networks and %d peers observed by this node.').format(networkList.length, peerList.length));
+		const note = E('div', { class: 'cbi-map-descr' },
+			_('Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network.'));
+		return E('div', {}, [
+			summary,
+			E('div', { style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.5em 0' }, svg),
+			note
+		]);
+	},
+
+	refreshTopology() {
+		const container = document.getElementById('zerotier-topology');
+		if (!container || container.offsetParent === null)
+			return Promise.resolve();
+
+		return Promise.all([
+			callGetNetworks(),
+			callGetPeers(),
+			this._ztStatus.getServiceStatus()
+		]).then(L.bind(function(results) {
+			this._topologyErrLogged = false;
+			const networks = results[0]?.zerotier?.networks;
+			const peers = results[1]?.zerotier?.peers;
+			const node = results[2]?.node || '';
+			container.replaceChildren(this.renderTopology(networks, peers, node));
+		}, this)).catch(L.bind(function(err) {
+			if (!this._topologyErrLogged) {
+				this._topologyErrLogged = true;
+				console.debug('luci-app-zerotier topology:', err);
+			}
+			container.replaceChildren(E('p', {}, _('Unable to load topology data.')));
+		}, this));
+	},
+
 	render(data) {
 		const features = Array.isArray(data) ? data : [];
 		this.qrFeature = hasFeature(features, 'qr');
 		const status = new zt.status();
+		this._ztStatus = status;
 		const self = this;
 		const qrOk = this.qrFeature;
 		const m = new form.Map('zerotier');
@@ -439,11 +559,14 @@ return view.extend({
 			E('a', { href: '#' }, _('Networks Status')));
 		const tabPeers = E('li', { 'class': 'cbi-tab-disabled', 'data-tab': 'peers' },
 			E('a', { href: '#' }, _('Peers Status')));
+		const tabTopology = E('li', { 'class': 'cbi-tab-disabled', 'data-tab': 'topology' },
+			E('a', { href: '#' }, _('Topology')));
 
 		const tabMenu = E('ul', { 'class': 'cbi-tabmenu' }, [
 			tabConfig,
 			tabNetworks,
-			tabPeers
+			tabPeers,
+			tabTopology
 		]);
 
 		const panelConfig = E('div', {
@@ -465,22 +588,33 @@ return view.extend({
 			'style': 'display:none'
 		}, [ E('div', {}, _('Loading…')) ]);
 
+		const panelTopology = E('div', {
+			'id': 'zerotier-topology',
+			'data-tab': 'topology',
+			'data-tab-active': 'false',
+			'style': 'display:none'
+		}, [ E('div', {}, _('Loading…')) ]);
+
 		function switchTab(name) {
 			const isConfig = (name === 'config');
 			const isNetworks = (name === 'networks');
 			const isPeers = (name === 'peers');
+			const isTopology = (name === 'topology');
 
 			tabConfig.className = isConfig ? 'cbi-tab' : 'cbi-tab-disabled';
 			tabNetworks.className = isNetworks ? 'cbi-tab' : 'cbi-tab-disabled';
 			tabPeers.className = isPeers ? 'cbi-tab' : 'cbi-tab-disabled';
+			tabTopology.className = isTopology ? 'cbi-tab' : 'cbi-tab-disabled';
 
 			panelConfig.setAttribute('data-tab-active', isConfig ? 'true' : 'false');
 			panelNetworks.setAttribute('data-tab-active', isNetworks ? 'true' : 'false');
 			panelPeers.setAttribute('data-tab-active', isPeers ? 'true' : 'false');
+			panelTopology.setAttribute('data-tab-active', isTopology ? 'true' : 'false');
 
 			panelConfig.style.display = isConfig ? '' : 'none';
 			panelNetworks.style.display = isNetworks ? '' : 'none';
 			panelPeers.style.display = isPeers ? '' : 'none';
+			panelTopology.style.display = isTopology ? '' : 'none';
 
 			self.setSaveActionsVisible(isConfig);
 
@@ -488,6 +622,8 @@ return view.extend({
 				self.refreshNetworks();
 			else if (isPeers)
 				self.refreshPeers();
+			else if (isTopology)
+				self.refreshTopology();
 		}
 
 		tabConfig.addEventListener('click', function(ev) {
@@ -505,6 +641,11 @@ return view.extend({
 			switchTab('peers');
 		});
 
+		tabTopology.addEventListener('click', function(ev) {
+			ev.preventDefault();
+			switchTab('topology');
+		});
+
 		return Promise.all([
 			status.render(),
 			m.render()
@@ -516,13 +657,15 @@ return view.extend({
 				self._onStatusUpdated = function() {
 					self.refreshNetworks();
 					self.refreshPeers();
+					self.refreshTopology();
 				};
 				document.addEventListener('zerotier-status-updated', self._onStatusUpdated);
 			}
 
 			poll.add(function() {
 				self.refreshNetworks();
-				return self.refreshPeers();
+				self.refreshPeers();
+				return self.refreshTopology();
 			}, 15);
 
 			return E('div', {}, [
@@ -530,7 +673,8 @@ return view.extend({
 				tabMenu,
 				panelConfig,
 				panelNetworks,
-				panelPeers
+				panelPeers,
+				panelTopology
 			]);
 		});
 	}
