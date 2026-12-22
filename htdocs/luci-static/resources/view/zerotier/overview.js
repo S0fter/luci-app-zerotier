@@ -302,11 +302,15 @@ return view.extend({
 		const nodeText = String(nodeInfo || '');
 		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
 		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
-		const height = Math.max(360, Math.max(networkList.length, peerList.length, 1) * 86 + 70);
-		const centerY = Math.round(height / 2);
+		const width = 1060;
+		const nodeWidth = 300;
+		const nodeGap = 54;
+		const leftX = 24;
+		const centerX = 380;
+		const rightX = 736;
+		const topY = 42;
+		const rowGap = 18;
 		const elements = [];
-		const leftX = 24, centerX = 370, rightX = 716;
-		const nodeWidth = 260, nodeHeight = 58;
 
 		function svgElement(name, attrs, content) {
 			const el = document.createElementNS(SVG_NS, name);
@@ -319,89 +323,214 @@ return view.extend({
 			return el;
 		}
 
-		function addNode(x, y, title, detail, state, key) {
-			const warning = state === 'warn';
-			const fill = state === false ? 'var(--background-color-low, #f5f5f5)' : 'var(--background-color-high, #fff)';
-			const stroke = warning ? 'var(--warning-color, #c90)' :
-				state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)';
-			elements.push(svgElement('g', { 'data-node': key }, null));
-			const group = elements[elements.length - 1];
+		function wrapText(value, maxChars) {
+			const text = String(value == null ? '' : value);
+			if (!text)
+				return [];
+
+			const words = text.split(/\s+/);
+			const lines = [];
+			let line = '';
+
+			words.forEach(function(word) {
+				while (word.length > maxChars) {
+					if (line) {
+						lines.push(line);
+						line = '';
+					}
+
+					let cut = word.lastIndexOf(':', maxChars);
+					if (cut < Math.floor(maxChars / 2))
+						cut = maxChars;
+					else
+						cut++;
+
+					lines.push(word.slice(0, cut));
+					word = word.slice(cut);
+				}
+
+				if (!word)
+					return;
+
+				if (!line)
+					line = word;
+				else if ((line + ' ' + word).length <= maxChars)
+					line += ' ' + word;
+				else {
+					lines.push(line);
+					line = word;
+				}
+			});
+
+			if (line)
+				lines.push(line);
+
+			return lines;
+		}
+
+		function addText(group, x, y, lines, attrs, lineHeight) {
+			const text = svgElement('text', Object.assign({ x: x, y: y }, attrs || {}), null);
+			lines.forEach(function(line, index) {
+				text.appendChild(svgElement('tspan', {
+					x: x,
+					dy: index === 0 ? 0 : lineHeight
+				}, line));
+			});
+			group.appendChild(text);
+		}
+
+		function makeCard(item, kind, index) {
+			const isNetwork = kind === 'network';
+			const title = isNetwork ?
+				(item.name || item.network_id || _('Unnamed network')) :
+				(item.address || _('Unknown peer'));
+			const detail = isNetwork ?
+				[item.network_id, item.device_name, item.ip_address, item.status].filter(Boolean).join(' · ') :
+				[item.role, item.link, item.latency ? item.latency + ' ms' : null, item.path].filter(Boolean).join(' · ');
+			const titleLines = wrapText(title, 34);
+			const detailLines = wrapText(detail || (isNetwork ?
+				_('Network status unavailable') : _('Peer details unavailable')), 42);
+			const lines = titleLines.length + detailLines.length;
+			const height = Math.max(66, 30 + lines * 15);
+			let state;
+
+			if (isNetwork)
+				state = item.status === 'OK' ? true : item.status ? false : null;
+			else
+				state = item.link === 'DIRECT' ? true : item.link === 'RELAY' ? 'warn' : null;
+
+			return {
+				x: isNetwork ? leftX : rightX,
+				y: 0,
+				width: nodeWidth,
+				height: height,
+				titleLines: titleLines,
+				detailLines: detailLines,
+				state: state,
+				key: kind + '-' + index
+			};
+		}
+
+		function addCard(card) {
+			const group = svgElement('g', { 'data-node': card.key }, null);
+			const warning = card.state === 'warn';
+			const stroke = warning ? 'var(--warn-color-high, currentColor)' :
+				card.state === false ? 'var(--error-color-high, currentColor)' :
+				'var(--border-color-medium, currentColor)';
+			const dot = card.state === true ? 'var(--success-color-high, currentColor)' :
+				warning ? 'var(--warn-color-high, currentColor)' :
+				card.state === false ? 'var(--error-color-high, currentColor)' :
+				'var(--text-color-medium, currentColor)';
+
 			group.appendChild(svgElement('rect', {
-				x: x, y: y, width: nodeWidth, height: nodeHeight, rx: 8,
-				fill: fill, stroke: stroke, 'stroke-width': 1.5
-			}));
+				x: card.x, y: card.y, width: card.width, height: card.height, rx: 8,
+				fill: 'var(--background-color-high, transparent)',
+				stroke: stroke, 'stroke-width': 1.5
+			}, null));
 			group.appendChild(svgElement('circle', {
-				cx: x + 18, cy: y + 19, r: 5,
-				fill: state === true ? 'var(--success-color, #299d57)' :
-					warning ? 'var(--warning-color, #c90)' :
-					state === false ? 'var(--error-color, #c44)' : 'var(--gray-500, #888)'
-			}));
-			group.appendChild(svgElement('text', {
-				x: x + 32, y: y + 23, fill: 'currentColor',
-				'font-size': 14, 'font-weight': 600
-			}, title));
-			group.appendChild(svgElement('text', {
-				x: x + 18, y: y + 43, fill: 'currentColor',
-				'font-size': 11, opacity: 0.75
-			}, detail));
+				cx: card.x + 17, cy: card.y + 18, r: 5, fill: dot
+			}, null));
+			addText(group, card.x + 30, card.y + 22, card.titleLines, {
+				fill: 'var(--text-color-high, currentColor)',
+				'font-size': 13, 'font-weight': 600
+			}, 15);
+			addText(group, card.x + 16, card.y + 27 + card.titleLines.length * 15, card.detailLines, {
+				fill: 'var(--text-color-medium, currentColor)',
+				'font-size': 11
+			}, 14);
+			elements.push(group);
 		}
 
 		function addLink(x1, y1, x2, y2, state) {
 			elements.push(svgElement('line', {
 				x1: x1, y1: y1, x2: x2, y2: y2,
-				stroke: state === 'warn' ? 'var(--warning-color, #c90)' :
-					state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)',
+				stroke: state === 'warn' ? 'var(--warn-color-high, currentColor)' :
+					state === false ? 'var(--error-color-high, currentColor)' :
+					'var(--border-color-medium, currentColor)',
 				'stroke-width': 2,
-				'stroke-dasharray': state === null ? '5 5' : null
+				'stroke-dasharray': state === null ? '5 5' : null,
+				'stroke-opacity': state === null ? 0.8 : 1
 			}, null));
 		}
 
-		elements.push(svgElement('text', { x: leftX, y: 22, fill: 'currentColor', 'font-size': 13, 'font-weight': 600 }, _('Joined networks')));
-		elements.push(svgElement('text', { x: rightX, y: 22, fill: 'currentColor', 'font-size': 13, 'font-weight': 600 }, _('Observed peers')));
-
-		const networkY = networkList.map((item, index) => 40 + index * 86);
-		const peerY = peerList.map((item, index) => 40 + index * 86);
-		networkList.forEach(function(item, index) {
-			const y = networkY[index];
-			const ok = item.status === 'OK';
-			const name = item.name || item.network_id || _('Unnamed network');
-			const detail = [ item.network_id, item.device_name, item.ip_address, item.status ].filter(Boolean).join(' · ');
-			addLink(leftX + nodeWidth, y + nodeHeight / 2, centerX, centerY, ok);
-			addNode(leftX, y, name, detail || _('Network status unavailable'), ok, 'network-' + index);
+		const networkCards = networkList.map(function(item, index) {
+			return makeCard(item, 'network', index);
+		});
+		const peerCards = peerList.map(function(item, index) {
+			return makeCard(item, 'peer', index);
 		});
 
-		peerList.forEach(function(item, index) {
-			const y = peerY[index];
-			const direct = item.link === 'DIRECT';
-			const peerState = direct ? true : item.link === 'RELAY' ? 'warn' : null;
-			const detail = [
-				item.role,
-				item.link,
-				item.latency ? item.latency + ' ms' : null,
-				item.path
-			].filter(Boolean).join(' · ');
-			addLink(centerX + nodeWidth, centerY, rightX, y + nodeHeight / 2, peerState);
-			addNode(rightX, y, item.address || _('Unknown peer'), detail || _('Peer details unavailable'), peerState, 'peer-' + index);
+		const localAddresses = networkList.map(function(item) {
+			return item.ip_address || '';
+		}).filter(Boolean).join(' · ');
+		const localDetails = [nodeId, nodeState, localAddresses].filter(Boolean).join(' · ');
+		const localLines = wrapText(localDetails || _('Node details unavailable'), 42);
+		const localHeight = Math.max(66, 30 + (1 + localLines.length) * 15);
+		const localCard = {
+			x: centerX, y: 0, width: nodeWidth, height: localHeight,
+			titleLines: [_('This ZeroTier node')],
+			detailLines: localLines,
+			state: nodeInfo ? true : null,
+			key: 'local'
+		};
+
+		function stackCards(cards) {
+			let y = topY;
+			cards.forEach(function(card) {
+				card.y = y;
+				y += card.height + rowGap;
+			});
+			return Math.max(0, y - rowGap);
+		}
+
+		const networkBottom = stackCards(networkCards);
+		const peerBottom = stackCards(peerCards);
+		const sideBottom = Math.max(networkBottom, peerBottom, topY);
+		localCard.y = Math.max(topY, Math.round((sideBottom - localHeight) / 2));
+		const height = Math.max(sideBottom, localCard.y + localHeight) + 28;
+		const localCenterY = localCard.y + localCard.height / 2;
+
+		elements.push(svgElement('text', {
+			x: leftX, y: 23, fill: 'var(--text-color-high, currentColor)',
+			'font-size': 13, 'font-weight': 600
+		}, _('Joined networks')));
+		elements.push(svgElement('text', {
+			x: rightX, y: 23, fill: 'var(--text-color-high, currentColor)',
+			'font-size': 13, 'font-weight': 600
+		}, _('Observed peers')));
+
+		networkCards.forEach(function(card) {
+			addLink(card.x + card.width, card.y + card.height / 2,
+				centerX, localCenterY, card.state);
+		});
+		peerCards.forEach(function(card) {
+			addLink(centerX + nodeWidth, localCenterY,
+				card.x, card.y + card.height / 2, card.state);
 		});
 
-		addNode(centerX, centerY, _('This ZeroTier node'), [ nodeId, nodeState ].filter(Boolean).join(' · '), nodeInfo ? true : null, 'local');
+		networkCards.forEach(addCard);
+		addCard(localCard);
+		peerCards.forEach(addCard);
 
 		const svg = svgElement('svg', {
-			viewBox: '0 0 1000 ' + height,
+			viewBox: '0 0 ' + width + ' ' + height,
 			role: 'img',
 			'aria-label': _('ZeroTier network topology'),
-			style: 'display:block;width:100%;min-width:760px;height:auto'
+			style: 'display:block;width:100%;min-width:760px;height:auto;color:var(--text-color-high,currentColor)'
 		}, null);
 		elements.forEach(function(el) {
 			svg.appendChild(el);
 		});
 
-		const summary = E('div', { class: 'cbi-map-descr' }, _('%d joined networks and %d peers observed by this node.').format(networkList.length, peerList.length));
+		const summary = E('div', { class: 'cbi-map-descr' },
+			_('%d joined networks and %d peers observed by this node.').format(networkList.length, peerList.length));
 		const note = E('div', { class: 'cbi-map-descr' },
 			_('Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network.'));
 		return E('div', {}, [
 			summary,
-			E('div', { style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.5em 0' }, svg),
+			E('div', {
+				style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.5em 0;color:var(--text-color-high,inherit);background:var(--background-color-high,transparent)'
+			}, svg),
 			note
 		]);
 	},
