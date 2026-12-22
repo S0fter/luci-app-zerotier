@@ -421,7 +421,7 @@ known_peers_record()
 		-v nwid="$_network" -v node="$_node" \
 		-v ip="$_ip" -v mac="$_mac" -v now="$_now" '
 		BEGIN { found = 0 }
-		$1 == nwid && $2 == node {
+		$1 == nwid && $2 == node && $3 == ip {
 			if (!found) {
 				print nwid, node, ip, mac, $5, now
 				found = 1
@@ -566,11 +566,11 @@ known_peers_addresses()
 	awk -F '\t' -v node="$_node" '
 		FILENAME == ARGV[1] {
 			if ($2 == node)
-				current[$1 SUBSEP $2] = 1
+				current[$1 SUBSEP $2 SUBSEP $3] = 1
 			next
 		}
 		$2 == node {
-			state = (current[$1 SUBSEP $2] ? "observed" : "previously seen")
+			state = (current[$1 SUBSEP $2 SUBSEP $3] ? "observed" : "previously seen")
 			item = $3 " [" $1 "] (" state ")"
 			if (out != "")
 				out = out ", "
