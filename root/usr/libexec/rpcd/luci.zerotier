@@ -414,7 +414,8 @@ known_peers_decode_mac()
 known_peers_record()
 {
 	local _file="$1" _network="$2" _node="$3" _ip="$4" _mac="$5" _now="$6"
-	local _tmp="$_file.tmp.$"
+	local _tmp
+	_tmp="$_file.tmp"
 	[ -f "$_file" ] || : > "$_file"
 	awk -F '\t' -v OFS='\t' \
 		-v nwid="$_network" -v node="$_node" \
@@ -449,7 +450,8 @@ collect_known_peers()
 	local _lock="/tmp/zerotier-known-peers.lock"
 	local _pairs _peer_ids _now _changed=0 _last_flush
 	local _network _device _entry _ip _mac _state _node _neigh_tmp
-	local _current_tmp="$_current.tmp.$"
+	local _current_tmp
+	_current_tmp="$_current.tmp"
 
 	umask 077
 	if ! mkdir "$_lock" 2>/dev/null; then
@@ -486,7 +488,6 @@ collect_known_peers()
 			esac
 			case "$_network" in
 				*[!0-9a-fA-F]*) continue ;;
-				*) continue ;;
 			esac
 			case "$_device" in
 				""|*[!A-Za-z0-9_.-]*) continue ;;
@@ -547,8 +548,8 @@ EOF
 			""|*[!0-9]*) _last_flush=0 ;;
 		esac
 		if [ $((_now - _last_flush)) -ge 21600 ]; then
-			cp "$_ram" "$_persistent.tmp.$" 2>/dev/null &&
-				mv "$_persistent.tmp.$" "$_persistent" &&
+			cp "$_ram" "$_persistent.tmp" 2>/dev/null &&
+				mv "$_persistent.tmp" "$_persistent" &&
 				echo "$_now" > /tmp/zerotier-known-peers.flush
 		fi
 	fi
