@@ -215,35 +215,6 @@ jobs:
             --exclude='package-lock.json' \
             ./ "feed/luci/${PKG_DIR}/"
 
-      - name: Patch Makefile for fast build
-        if: needs.prepare.outputs.mode == 'fast'
-        run: |
-          set -euo pipefail
-
-          MF="feed/luci/${PKG_DIR}/Makefile"
-
-          if grep -qE '^LUCI_DEPENDS[[:space:]]*[:?+]*=' "$MF"; then
-            awk '
-              /^LUCI_DEPENDS[[:space:]]*[:?+]*=/ {
-                skip = /\\[[:space:]]*$/
-                next
-              }
-
-              skip {
-                skip = /\\[[:space:]]*$/
-                next
-              }
-
-              { print }
-            ' "$MF" > "${MF}.tmp"
-
-            mv "${MF}.tmp" "$MF"
-
-            echo "fast: removed complete LUCI_DEPENDS assignment"
-          else
-            echo "::warning::fast mode: expected LUCI_DEPENDS in Makefile, but none found — dependency not stripped"
-          fi
-
       - name: Compute ARCH
         env:
           MATRIX_TARGET: ${{ matrix.target }}
