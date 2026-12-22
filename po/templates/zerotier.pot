@@ -459,3 +459,43 @@ msgstr ""
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:105
 msgid "ZeroTier is an open source, cross-platform and easy to use virtual LAN."
 msgstr ""
+
+msgid "%d joined networks and %d peers observed by this node."
+msgstr ""
+
+msgid "Joined networks"
+msgstr ""
+
+msgid "Network status unavailable"
+msgstr ""
+
+msgid "Observed peers"
+msgstr ""
+
+msgid "Peer details unavailable"
+msgstr ""
+
+msgid "Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network."
+msgstr ""
+
+msgid "This ZeroTier node"
+msgstr ""
+
+msgid "Topology"
+msgstr ""
+
+msgid "Unable to load topology data."
+msgstr ""
+
+msgid "Unknown peer"
+msgstr ""
+
+msgid "Unnamed network"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "ZeroTier network topology"
+msgstr ""
+
