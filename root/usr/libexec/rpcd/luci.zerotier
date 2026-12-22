@@ -562,6 +562,61 @@ EOF
 	rm -rf "$_lock"
 }
 
+peer_alias_get()
+{
+	local _node="$1"
+	awk -F '\t' -v node="$_node" '$1 == node { print $2; exit }' /etc/zerotier-peer-aliases.tsv 2>/dev/null
+}
+
+peer_alias_set()
+{
+	local _node="$1" _alias="$2" _file="/etc/zerotier-peer-aliases.tsv"
+	local _tmp="/etc/zerotier-peer-aliases.tsv.tmp" _size
+
+	case "$_node" in
+		??????????) ;;
+		*) json_error "Invalid peer address"; return 1 ;;
+	esac
+	case "$_node" in
+		*[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;;
+	esac
+
+	_size="$(printf '%s' "$_alias" | wc -c)"
+	[ "$_size" -le 128 ] || { json_error "Alias is too long (maximum 128 bytes)"; return 1; }
+	if printf '%s' "$_alias" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+		json_error "Alias must not contain control characters"
+		return 1
+	fi
+
+	[ -f "$_file" ] || : > "$_file"
+	umask 077
+	awk -F '\t' -v OFS='\t' -v node="$_node" -v alias="$_alias" '
+		$1 == node {
+			if (alias != "")
+				print node, alias
+			found = 1
+			next
+		}
+		{ print }
+		END {
+			if (!found && alias != "")
+				print node, alias
+		}
+	' "$_file" > "$_tmp" || { rm -f "$_tmp"; json_error "Unable to update peer aliases"; return 1; }
+	if ! cmp -s "$_tmp" "$_file"; then
+		mv "$_tmp" "$_file" || { rm -f "$_tmp"; json_error "Unable to save peer alias"; return 1; }
+	else
+		rm -f "$_tmp"
+	fi
+	chmod 600 "$_file" 2>/dev/null
+
+	json_init
+	json_add_object "zerotier"
+	json_add_boolean "result" 1
+	json_dump
+	json_cleanup
+}
+
 known_peers_addresses()
 {
 	local _node="$1"
@@ -619,12 +674,24 @@ ping_peer()
 	_output="$(ping -c 8 -W 1 "$_ip" 2>&1)"
 	_received="$(printf '%s\n' "$_output" | awk '
 		/packets transmitted/ {
-			for (i = 1; i <= NF; i++)
-				if ($(i + 1) == "packets" && $(i + 2) == "received") {
-					gsub(/,/, "", $i)
-					print $i
+			for (i = 1; i <= NF; i++) {
+				if ($i ~ /^transmitted,?$/) {
+					n = $(i + 1)
+					gsub(/[^0-9]/, "", n)
+					print n
 					exit
 				}
+			}
+		}
+	')"
+	_avg="$(printf '%s\n' "$_output" | awk '
+		/^(rtt|round-trip) / {
+			sub(/^.* = /, "")
+			split($0, a, "/")
+			gsub(/[^0-9.]/, "", a[2])
+			if (a[2] != "")
+				print a[2]
+			exit
 		}
 	')"
 	case "$_received" in
@@ -634,7 +701,11 @@ ping_peer()
 	json_init
 	json_add_object "zerotier"
 	json_add_int "received" "$_received"
-	[ "$_received" -ge 3 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
+	case "$_avg" in
+		''|*[!0-9.]*) ;;
+		*) json_add_string "avg_ms" "$_avg" ;;
+	esac
+	[ "$_received" -eq 8 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
 	json_close_object
 	json_dump
 	json_cleanup
@@ -682,23 +753,31 @@ get_peers()
 	json_add_array "peers"
 	json_set_namespace "input"
 	local _index=1 _ipath
-	local address version role tunneled latency link preferred
-	local _path_address
+	local address version role tunneled latency link preferred active expired alias
+	local _path_address _path_active _path_expired
 	while json_is_a "$_index" object; do
 		json_select "$_index"
 		json_get_vars address version role tunneled latency
 		[ ! "${version:--1.-1.-1}" = "-1.-1.-1" ] || unset version
 		[ "$latency" = "-1" ] && unset latency
-		[ "$tunneled" = "1" ] && link="RELAY" || link="DIRECT"
+		case "$tunneled" in
+			1|true) link="RELAY" ;;
+			0|false) link="DIRECT" ;;
+			*) link="UNKNOWN" ;;
+		esac
 
-		unset _path_address
+		unset _path_address _path_active _path_expired
+		_path_active=0
+		_path_expired=0
 		if json_select "paths"; then
 			_ipath=1
 			while json_is_a "$_ipath" object; do
 				json_select "$_ipath"
-				json_get_var preferred preferred
+				json_get_vars preferred active expired
 				if [ "$preferred" = "1" ]; then
 					json_get_var _path_address address
+					case "$active" in 1|true) _path_active=1 ;; esac
+					case "$expired" in 1|true) _path_expired=1 ;; esac
 					json_select ..
 					break
 				fi
@@ -718,6 +797,10 @@ get_peers()
 		json_add_string "latency" "$latency"
 		json_add_string "link" "$link"
 		json_add_string "path" "$_path_address"
+		json_add_boolean "path_active" "$_path_active"
+		json_add_boolean "path_expired" "$_path_expired"
+		alias="$(peer_alias_get "$address")"
+		json_add_string "alias" "$alias"
 		local _known_address
 		_known_address="$(known_peers_addresses "$address")"
 		json_add_string "ip_address" "$_known_address"
@@ -763,6 +846,11 @@ case "$1" in
 		json_add_string "ip" "ip"
 		json_close_object
 
+		json_add_object "setPeerAlias"
+		json_add_string "node" "node"
+		json_add_string "alias" "alias"
+		json_close_object
+
 		json_dump
 		json_cleanup
 		;;
@@ -798,6 +886,14 @@ case "$1" in
 				json_get_var ip ip
 				json_cleanup
 				ping_peer "$node" "$ip"
+				;;
+			setPeerAlias)
+				read -r input
+				json_load "$input"
+				json_get_var node node
+				json_get_var alias alias
+				json_cleanup
+				peer_alias_set "$node" "$alias"
 				;;
 			*)
 				json_error "Unknown method: $2"
