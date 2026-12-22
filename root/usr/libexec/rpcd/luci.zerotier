@@ -348,7 +348,7 @@ get_networks()
 known_peers_network_pairs()
 (
 	. /usr/share/libubox/jshn.sh
-	local _dump _index _device
+	local _dump _index
 	_dump="$("$ZEROTIER_CLI" -j listnetworks 2>/dev/null)" || exit 0
 	[ -n "$_dump" ] || exit 0
 	json_init
@@ -398,11 +398,11 @@ known_peers_decode_mac()
 		*) return 1 ;;
 	esac
 	set -- $(printf '%s' "$_mac" | tr ':' ' ')
-	_n2="$(printf '%s' "$_nwid" | cut -c3-4)"
-	_n3="$(printf '%s' "$_nwid" | cut -c5-6)"
-	_n4="$(printf '%s' "$_nwid" | cut -c7-8)"
-	_n5="$(printf '%s' "$_nwid" | cut -c9-10)"
-	_n6="$(printf '%s' "$_nwid" | cut -c11-12)"
+	_n2="$(printf '%s' "$_nwid" | cut -c13-14)"
+	_n3="$(printf '%s' "$_nwid" | cut -c11-12)"
+	_n4="$(printf '%s' "$_nwid" | cut -c9-10)"
+	_n5="$(printf '%s' "$_nwid" | cut -c7-8)"
+	_n6="$(printf '%s' "$_nwid" | cut -c5-6)"
 	printf '%02x%02x%02x%02x%02x\n' \
 		"$((0x$2 ^ 0x$_n2))" \
 		"$((0x$3 ^ 0x$_n3))" \
