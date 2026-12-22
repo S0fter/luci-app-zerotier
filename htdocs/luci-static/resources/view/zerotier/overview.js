@@ -338,8 +338,8 @@ return view.extend({
 			elements.push(E('line', {
 				x1: x1, y1: y1, x2: x2, y2: y2,
 				stroke: state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)',
-				' stroke-width': 2,
-				' stroke-dasharray': state === null ? '5 5' : null
+				'stroke-width': 2,
+				'stroke-dasharray': state === null ? '5 5' : null
 			}));
 		}
 
