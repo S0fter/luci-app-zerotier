@@ -6,7 +6,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-zerotier
-PKG_MAINTAINER:=Ser9ei <it4notice@proton.me>
+PKG_MAINTAINER:=S0fter
 PKG_LICENSE:=GPL-3.0-only
 PKG_VERSION:=1.2.4
 UPSTREAM_PKG_RELEASE:=1
