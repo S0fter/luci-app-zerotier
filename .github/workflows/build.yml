@@ -201,6 +201,29 @@ jobs:
           token: ${{ steps.feed-token.outputs.token }}
           path: feedrepo
 
+      - name: Sync upstream package version
+        run: |
+          set -euo pipefail
+
+          upstream_makefile="$(mktemp)"
+          trap 'rm -f "$upstream_makefile"' EXIT
+          curl -fsSL https://raw.githubusercontent.com/Ser9ei/luci-app-zerotier/master/Makefile -o "$upstream_makefile"
+
+          upstream_version="$(awk -F ':=' '$1 ~ /^PKG_VERSION[[:space:]]*$/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$upstream_makefile")"
+          upstream_release="$(awk -F ':=' '$1 ~ /^PKG_RELEASE[[:space:]]*$/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$upstream_makefile")"
+
+          if [[ ! "$upstream_version" =~ ^[0-9A-Za-z.+~_-]+$ ]] || [[ ! "$upstream_release" =~ ^[0-9A-Za-z.+~_-]+$ ]]; then
+            echo "::error::Could not parse a valid PKG_VERSION and PKG_RELEASE from upstream Makefile."
+            exit 1
+          fi
+
+          sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=$upstream_version/" Makefile
+          sed -i "s/^UPSTREAM_PKG_RELEASE:=.*/UPSTREAM_PKG_RELEASE:=$upstream_release/" Makefile
+
+          echo "Upstream version: $upstream_version"
+          echo "Upstream release: $upstream_release"
+          echo "S0fter release: $(sed -n 's/^S0FTER_RELEASE:=//p' Makefile)"
+
       - name: Set up LuCI feed structure
         run: |
           set -euo pipefail
