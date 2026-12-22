@@ -38,6 +38,13 @@ const callPingPeer = rpc.declare({
 	expect: { '': {} }
 });
 
+const callSetPeerAlias = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'setPeerAlias',
+	params: [ 'node', 'alias' ],
+	expect: { '': {} }
+});
+
 function hasFeature(features, id) {
 	return Array.isArray(features) && features.indexOf(id) !== -1;
 }
@@ -293,6 +300,37 @@ return view.extend({
 			const list = res.zerotier?.peers;
 			const data = Array.isArray(list) ? list : [];
 			this._lastPeers = data;
+			const previous = this._peerSnapshot;
+			const current = {};
+			const events = this._peerEvents || (this._peerEvents = []);
+			function addPeerEvent(peer, message) {
+				const name = peer.alias || peer.address || _('Unknown peer');
+				events.unshift({ time: new Date().toLocaleTimeString(), text: name + ': ' + message });
+				if (events.length > 20)
+					events.length = 20;
+			}
+			data.forEach(function(peer) {
+				const id = peer.address;
+				current[id] = { link: peer.link, path_active: peer.path_active === true, alias: peer.alias || '' };
+				if (!previous)
+					return;
+				const old = previous[id];
+				if (!old) {
+					addPeerEvent(peer, _('observed by this node'));
+					return;
+				}
+				if (old.link !== peer.link && peer.link)
+					addPeerEvent(peer, _('link changed from %s to %s').format(old.link, peer.link));
+				if (old.path_active !== (peer.path_active === true))
+					addPeerEvent(peer, peer.path_active ? _('active path restored') : _('active path lost'));
+			});
+			if (previous) {
+				Object.keys(previous).forEach(function(id) {
+					if (!current[id])
+						addPeerEvent(previous[id], _('no longer reported by the local peer list'));
+				});
+			}
+			this._peerSnapshot = current;
 			if (container.offsetParent !== null) {
 				const content = this.renderPeers(data);
 				container.replaceChildren(content);
@@ -310,6 +348,8 @@ return view.extend({
 		const networkList = Array.isArray(networks) ? networks : [];
 		const peerList = Array.isArray(peers) ? peers : [];
 		const pingResults = this._pingResults || (this._pingResults = {});
+		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
+		const self = this;
 		const nodeText = String(nodeInfo || '');
 		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
 		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
@@ -398,13 +438,54 @@ return view.extend({
 				}, line));
 			});
 			group.appendChild(text);
+			return text;
+		}
+
+		function editPeerAlias(peerId, currentAlias) {
+			const input = E('input', {
+				type: 'text',
+				'class': 'cbi-input-text',
+				'value': currentAlias || '',
+				'placeholder': peerId,
+				'maxlength': 64,
+				'style': 'width:100%'
+			});
+			const save = E('button', {
+				'class': 'btn cbi-button cbi-button-positive',
+				'type': 'button',
+				'click': function() {
+					const alias = input.value.trim();
+					save.disabled = true;
+					callSetPeerAlias(peerId, alias).then(function(res) {
+						const result = res?.zerotier || res || {};
+						if (result.error || result.result === 0)
+							throw new Error(result.error || _('Unable to save alias'));
+						ui.hideModal();
+						self.refreshPeers();
+						self.refreshTopology();
+					}).catch(function(err) {
+						save.disabled = false;
+						ui.addNotification(null, E('p', {}, _('Failed to save peer alias: %s').format(err.message || err)), 'error');
+					});
+				}
+			}, _('Save'));
+			const cancel = E('button', {
+				'class': 'btn cbi-button cbi-button-neutral',
+				'type': 'button',
+				'click': ui.hideModal
+			}, _('Cancel'));
+			ui.showModal(_('Peer alias'), [
+				E('p', {}, _('Set a local name for peer %s. Leave empty to remove the alias.').format(peerId)),
+				input,
+				E('div', { 'class': 'right', 'style': 'margin-top:1em' }, [ cancel, ' ', save ])
+			]);
 		}
 
 		function makeCard(item, kind, index) {
 			const isNetwork = kind === 'network';
 			const title = isNetwork ?
 				(item.name || item.network_id || _('Unnamed network')) :
-				(item.address || _('Unknown peer'));
+				(item.alias || item.address || _('Unknown peer'));
 			const knownIPv4s = !isNetwork && item.ip_address ?
 				item.ip_address.split(',').map(function(entry) {
 					const match = entry.match(/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/);
@@ -412,7 +493,7 @@ return view.extend({
 				}).filter(Boolean) : [];
 			const detail = isNetwork ?
 				[item.network_id, item.device_name, item.ip_address, item.status].filter(Boolean).join(' · ') :
-				[item.role, item.link, item.latency ? item.latency + ' ms' : null, item.path].filter(Boolean).join(' · ');
+				[item.address, item.role, item.link, item.path_active ? _('Path active') : item.path_expired ? _('Path expired') : _('No active path'), item.latency ? item.latency + ' ms' : null, item.path].filter(Boolean).join(' · ');
 			const titleLines = wrapText(title, density === 'comfortable' ? 36 : 34);
 			const detailLines = wrapText(detail || (isNetwork ?
 				_('Network status unavailable') : _('Peer details unavailable')),
@@ -437,6 +518,7 @@ return view.extend({
 				state: state,
 				knownIPv4s: knownIPv4s,
 				peerId: isNetwork ? null : item.address,
+				alias: isNetwork ? '' : (item.alias || ''),
 				key: kind + '-' + index
 			};
 		}
@@ -461,10 +543,19 @@ return view.extend({
 			group.appendChild(svgElement('circle', {
 				cx: card.x + 17, cy: card.y + 18, r: 5, fill: dot
 			}, null));
-			addText(group, card.x + 30, card.y + 22, card.titleLines, {
+			const titleElement = addText(group, card.x + 30, card.y + 22, card.titleLines, {
 				fill: 'var(--text-color-high, currentColor)',
-				'font-size': titleFont, 'font-weight': 600
+				'font-size': titleFont, 'font-weight': 600,
+				'cursor': card.peerId ? 'pointer' : null
 			}, titleLineHeight);
+			if (card.peerId) {
+				titleElement.appendChild(svgElement('title', {}, _('Click to edit peer alias')));
+				titleElement.addEventListener('click', function(ev) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					editPeerAlias(card.peerId, card.alias);
+				});
+			}
 
 			(card.knownIPv4s || []).forEach(function(ip, index) {
 				const ipText = svgElement('text', {
@@ -474,7 +565,13 @@ return view.extend({
 					'font-size': detailFont,
 					'font-weight': 600,
 					'cursor': 'pointer'
-				}, ip + (pingResults[card.peerId + '|' + ip] >= 3 ? ' ✓' : ''));
+				}, (function() {
+					const previous = pingResults[card.peerId + '|' + ip];
+					if (!previous || typeof previous !== 'object')
+						return ip;
+					const timing = previous.avg > 0 ? ' · ' + previous.avg + ' ms' : '';
+					return ip + ' (' + previous.received + '/8' + timing + ')';
+				})());
 				ipText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
 				ipText.addEventListener('mouseenter', function() {
 					cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
@@ -487,28 +584,36 @@ return view.extend({
 				ipText.addEventListener('click', function(ev) {
 					ev.preventDefault();
 					ev.stopPropagation();
-					if (ipText.getAttribute('data-pinging') === '1')
+					const pingKey = card.peerId + '|' + ip;
+					if (pingInFlight[pingKey])
 						return;
+					pingInFlight[pingKey] = true;
 					ipText.setAttribute('data-pinging', '1');
-					ipText.textContent = ip + ' ...';
+					ipText.textContent = ip + ' · ' + _('Pinging...');
+					ipText.setAttribute('fill', 'var(--warn-color-high, #c58b22)');
+					ipText.setAttribute('cursor', 'wait');
 					callPingPeer(card.peerId, ip).then(function(res) {
 						const result = res?.zerotier || res || {};
+						if (result.error || result.result === 0)
+							throw new Error(result.error || _('Ping failed'));
 						const received = Number(result.received) || 0;
-						pingResults[card.peerId + '|' + ip] = received;
-						if (received >= 3) {
-							ipText.textContent = ip + ' ✓';
-							ipText.setAttribute('fill', 'var(--success-color-high, #299d55)');
-						}
-						else {
-							ipText.textContent = ip + ' (' + received + '/8)';
-							ipText.setAttribute('fill', 'var(--warn-color-high, #c58b22)');
-						}
-					}).catch(function() {
-						pingResults[card.peerId + '|' + ip] = 0;
-						ipText.textContent = ip + ' (?)';
+						const avg = Number(result.avg_ms) || 0;
+						pingResults[pingKey] = { received: received, avg: avg };
+						const timing = avg > 0 ? ' · ' + avg + ' ms' : '';
+						ipText.textContent = ip + ' · ' + received + '/8' + timing;
+						ipText.setAttribute('fill', received === 8 ?
+							'var(--success-color-high, #299d55)' :
+							received > 0 ? 'var(--warn-color-high, #c58b22)' :
+							'var(--error-color-high, #c44)');
+					}).catch(function(err) {
+						pingResults[pingKey] = { received: 0, error: true };
+						ipText.textContent = ip + ' · ' + _('Ping error');
 						ipText.setAttribute('fill', 'var(--error-color-high, #c44)');
+						ipText.appendChild(svgElement('title', {}, String(err.message || err)));
 					}).finally(function() {
+						delete pingInFlight[pingKey];
 						ipText.removeAttribute('data-pinging');
+						ipText.removeAttribute('cursor');
 					});
 				});
 				group.appendChild(ipText);
@@ -613,14 +718,24 @@ return view.extend({
 		const note = E('div', { class: 'cbi-map-descr' }, [
 			_('Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network.'),
 			' ',
-			_('Known IPv4 addresses are shown in green. Click an address to send 8 pings; a check mark means at least 3 replies were received. Known addresses do not by themselves indicate that a peer is online.')
+			_('Known IPv4 addresses are shown in green. Click an address to run 8 pings; the result shows replies and average latency. Click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
+		]);
+		const events = (this._peerEvents || []).slice(0, 8);
+		const history = E('div', { class: 'cbi-map-descr' }, [
+			E('strong', {}, _('Recent peer events (this session)')),
+			events.length ? E('ul', { style: 'margin-top:0.4em' }, events.map(function(event) {
+				return E('li', {}, event.time + ' · ' + event.text);
+			})) : E('div', {}, _('No peer changes observed yet.')),
+			E('div', { style: 'opacity:0.75;margin-top:0.3em' },
+				_('A peer missing from the local list is not necessarily offline; the service reports recently active peers only.'))
 		]);
 		return E('div', {}, [
 			summary,
 			E('div', {
 				style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.5em 0;color:var(--text-color-high,inherit);background:var(--background-color-high,transparent)'
 			}, svg),
-			note
+			note,
+			history
 		]);
 	},
 
