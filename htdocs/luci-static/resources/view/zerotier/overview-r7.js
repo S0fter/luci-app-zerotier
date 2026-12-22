@@ -461,8 +461,9 @@ return view.extend({
 						if (result.error || result.result === 0)
 							throw new Error(result.error || _('Unable to save alias'));
 						ui.hideModal();
-						self.refreshPeers();
-						self.refreshTopology();
+						self.refreshPeers().then(function() {
+							self.refreshTopology();
+						});
 					}).catch(function(err) {
 						save.disabled = false;
 						ui.addNotification(null, E('p', {}, _('Failed to save peer alias: %s').format(err.message || err)), 'error');
