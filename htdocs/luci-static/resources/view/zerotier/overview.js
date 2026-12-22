@@ -462,7 +462,7 @@ return view.extend({
 		const localAddresses = networkList.map(function(item) {
 			return item.ip_address || '';
 		}).filter(Boolean).join(' · ');
-		const localIPv4 = (localAddresses.match(/(?:^|\\s)([0-9]{1,3}(?:\\.[0-9]{1,3}){3})(?=\\s|$)/) || [])[1] || '';
+		const localIPv4 = (localAddresses.match(/(?:^|\s)([0-9]{1,3}(?:\.[0-9]{1,3}){3})(?=\s|$)/) || [])[1] || '';
 		const localTitle = localIPv4 ? _('This ZeroTier node') + ' · ' + localIPv4 : _('This ZeroTier node');
 		const localDetails = [nodeId, nodeState, localAddresses].filter(Boolean).join(' · ');
 		const localTitleLines = wrapText(localTitle, 34);
