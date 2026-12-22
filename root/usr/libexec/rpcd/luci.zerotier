@@ -444,10 +444,11 @@ known_peers_record()
 
 collect_known_peers()
 {
-	local _ram="/tmp/zerotier-known-peers.tsv"
+	local _state_dir="/var/lib/luci-app-zerotier"
+	local _ram="$_state_dir/known-peers.tsv"
 	local _persistent="/etc/zerotier-known-peers.tsv"
-	local _current="/tmp/zerotier-current-peers.tsv"
-	local _lock="/tmp/zerotier-known-peers.lock"
+	local _current="$_state_dir/current-peers.tsv"
+	local _lock="$_state_dir/known-peers.lock"
 	local _pairs _peer_ids _now _changed=0 _last_flush
 	local _network _device _entry _ip _mac _state _node _neigh_tmp
 	local _current_tmp _owner _rest
@@ -455,6 +456,7 @@ collect_known_peers()
 	read -r _owner _rest < /proc/self/stat
 
 	umask 077
+	mkdir -p "$_state_dir" || return 0
 	if ! mkdir "$_lock" 2>/dev/null; then
 		local _pid
 		_pid="$(cat "$_lock/pid" 2>/dev/null)"
@@ -495,7 +497,7 @@ collect_known_peers()
 			esac
 			[ -d "/sys/class/net/$_device" ] || continue
 
-			_neigh_tmp="/tmp/zerotier-neigh.$_owner"
+			_neigh_tmp="$_state_dir/neigh.$_owner"
 			{
 				ip neigh show dev "$_device" 2>/dev/null
 				ip -6 neigh show dev "$_device" 2>/dev/null
@@ -577,7 +579,7 @@ known_peers_addresses()
 			out = out item
 		}
 		END { print out }
-	' /tmp/zerotier-current-peers.tsv /tmp/zerotier-known-peers.tsv 2>/dev/null
+	' /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv 2>/dev/null
 }
 
 get_peers()
