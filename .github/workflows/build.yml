@@ -266,9 +266,6 @@ jobs:
           NO_REFRESH_CHECK: 1
 
       - name: Collect and rename packages
-        env:
-          MATRIX_VERSION: ${{ matrix.version }}
-          MATRIX_SUFFIX: ${{ matrix.suffix }}
         run: |
           set -euo pipefail
           PKG_VERSION=$(grep -E '^PKG_VERSION *:?=' Makefile | head -n1 | cut -d= -f2 | tr -d '[:space:]')
@@ -284,9 +281,9 @@ jobs:
               case "$base" in
                 "${PKG_NAME}"*|"luci-i18n-${I18N_PREFIX}"*)
                   if [[ "$base" == "${PKG_NAME}"* ]]; then
-                    out="${PKG_NAME}-${PKG_VERSION}-${REL}_${MATRIX_VERSION}_${MATRIX_SUFFIX}.${ext}"
+                    out="${PKG_NAME}-${PKG_VERSION}-${REL}.${ext}"
                   else
-                    out="${base%.*}_${MATRIX_VERSION}.${ext}"
+                    out="${base%.*}.${ext}"
                   fi
                   cp -a "$f" "upload/$out"
                   echo "collected $out"
