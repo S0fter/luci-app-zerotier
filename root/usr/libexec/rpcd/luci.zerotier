@@ -450,8 +450,9 @@ collect_known_peers()
 	local _lock="/tmp/zerotier-known-peers.lock"
 	local _pairs _peer_ids _now _changed=0 _last_flush
 	local _network _device _entry _ip _mac _state _node _neigh_tmp
-	local _current_tmp
+	local _current_tmp _owner _rest
 	_current_tmp="$_current.tmp"
+	read -r _owner _rest < /proc/self/stat
 
 	umask 077
 	if ! mkdir "$_lock" 2>/dev/null; then
@@ -464,7 +465,7 @@ collect_known_peers()
 			return 0
 		fi
 	fi
-	echo "$" > "$_lock/pid"
+	echo "$_owner" > "$_lock/pid"
 
 	if [ ! -f "$_ram" ]; then
 		if [ -f "$_persistent" ]; then
@@ -494,7 +495,7 @@ collect_known_peers()
 			esac
 			[ -d "/sys/class/net/$_device" ] || continue
 
-			_neigh_tmp="/tmp/zerotier-neigh.$"
+			_neigh_tmp="/tmp/zerotier-neigh.$_owner"
 			ip neigh show dev "$_device" 2>/dev/null > "$_neigh_tmp"
 			while IFS= read -r _entry; do
 				set -- $_entry
