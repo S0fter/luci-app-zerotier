@@ -1,5 +1,5 @@
 {
-	"admin/services/zerotier": {
+	"admin/vpn/zerotier": {
 		"title": "ZeroTier",
 		"order": 90,
 		"action": {
