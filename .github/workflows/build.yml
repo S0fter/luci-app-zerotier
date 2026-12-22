@@ -55,7 +55,7 @@ jobs:
       - name: Set matrix and mode
         id: set
         env:
-          SDK_VERSIONS: ${{ vars.CI_OPENWRT_SDK_VERSIONS }}
+          SDK_VERSIONS: ${{ vars.CI_OPENWRT_SDK_VERSIONS || '24.10.8' }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_OPENWRT_VERSION: ${{ inputs.openwrt_version }}
           INPUT_MODE: ${{ inputs.mode }}
@@ -129,8 +129,8 @@ jobs:
     steps:
       - name: Validate package variables
         env:
-          CI_PACKAGE: ${{ vars.CI_PACKAGE }}
-          CI_PACKAGE_PREFIX: ${{ vars.CI_PACKAGE_PREFIX }}
+          CI_PACKAGE: ${{ vars.CI_PACKAGE || 'zerotier' }}
+          CI_PACKAGE_PREFIX: ${{ vars.CI_PACKAGE_PREFIX || 'luci-app' }}
         run: |
           set -euo pipefail
 
