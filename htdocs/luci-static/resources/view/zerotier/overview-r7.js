@@ -512,7 +512,7 @@ return view.extend({
 			});
 
 			const detailY = card.y + 29 +
-				(card.titleLines.length + (card.knownIPv4s || []).length) * detailLineHeight;
+				card.titleLines.length * titleLineHeight + (card.knownIPv4s || []).length * detailLineHeight;
 			addText(group, card.x + 16, detailY, card.detailLines, {
 				fill: 'var(--text-color-medium, currentColor)',
 				'font-size': detailFont
