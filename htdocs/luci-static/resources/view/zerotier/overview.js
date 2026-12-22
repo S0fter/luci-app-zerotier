@@ -543,8 +543,11 @@ return view.extend({
 
 		const summary = E('div', { class: 'cbi-map-descr' },
 			_('%d joined networks and %d peers observed by this node.').format(networkList.length, peerList.length));
-		const note = E('div', { class: 'cbi-map-descr' },
-			_('Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network.'));
+		const note = E('div', { class: 'cbi-map-descr' }, [
+			_('Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network.'),
+			' ',
+			_('Known IP addresses come from the local neighbor cache and do not indicate that a peer is online.')
+		]);
 		return E('div', {}, [
 			summary,
 			E('div', {
