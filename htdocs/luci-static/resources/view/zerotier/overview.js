@@ -277,7 +277,7 @@ return view.extend({
 
 	refreshPeers() {
 		const container = document.getElementById('zerotier-peers');
-		if (!container || container.offsetParent === null)
+		if (!container)
 			return Promise.resolve();
 
 		return callGetPeers().then(L.bind(function(res) {
@@ -285,8 +285,11 @@ return view.extend({
 			res = res || {};
 			const list = res.zerotier?.peers;
 			const data = Array.isArray(list) ? list : [];
-			const content = this.renderPeers(data);
-			container.replaceChildren(content);
+			this._lastPeers = data;
+			if (container.offsetParent !== null) {
+				const content = this.renderPeers(data);
+				container.replaceChildren(content);
+			}
 		}, this)).catch(L.bind(function(err) {
 			if (!this._peerErrLogged) {
 				this._peerErrLogged = true;
@@ -556,9 +559,16 @@ return view.extend({
 		if (!container || container.offsetParent === null)
 			return Promise.resolve();
 
+		const peerPromise = Array.isArray(this._lastPeers) ?
+			Promise.resolve({ zerotier: { peers: this._lastPeers } }) :
+			callGetPeers().then(L.bind(function(res) {
+				this._lastPeers = res?.zerotier?.peers || [];
+				return res;
+			}, this));
+
 		return Promise.all([
 			callGetNetworks(),
-			callGetPeers(),
+			peerPromise,
 			this._ztStatus.getServiceStatus()
 		]).then(L.bind(function(results) {
 			this._topologyErrLogged = false;
@@ -825,8 +835,9 @@ return view.extend({
 
 			poll.add(function() {
 				self.refreshNetworks();
-				self.refreshPeers();
-				return self.refreshTopology();
+				return self.refreshPeers().then(function() {
+					return self.refreshTopology();
+				});
 			}, 15);
 
 			return E('div', {}, [
