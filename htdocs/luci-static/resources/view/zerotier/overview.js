@@ -308,9 +308,10 @@ return view.extend({
 		const nodeWidth = 260, nodeHeight = 58;
 
 		function addNode(x, y, title, detail, state, key) {
-			const active = state === true;
+			const warning = state === 'warn';
 			const fill = state === false ? 'var(--background-color-low, #f5f5f5)' : 'var(--background-color-high, #fff)';
-			const stroke = state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)';
+			const stroke = warning ? 'var(--warning-color, #c90)' :
+				state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)';
 			elements.push(E('g', { 'data-node': key }, [
 				E('rect', {
 					x: x, y: y, width: nodeWidth, height: nodeHeight, rx: 8,
@@ -319,6 +320,7 @@ return view.extend({
 				E('circle', {
 					cx: x + 18, cy: y + 19, r: 5,
 					fill: state === true ? 'var(--success-color, #299d57)' :
+						warning ? 'var(--warning-color, #c90)' :
 						state === false ? 'var(--error-color, #c44)' : 'var(--gray-500, #888)'
 				}),
 				E('text', {
@@ -337,7 +339,8 @@ return view.extend({
 		function addLink(x1, y1, x2, y2, state) {
 			elements.push(E('line', {
 				x1: x1, y1: y1, x2: x2, y2: y2,
-				stroke: state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)',
+				stroke: state === 'warn' ? 'var(--warning-color, #c90)' :
+					state === false ? 'var(--error-color, #c44)' : 'var(--border-color-medium, #888)',
 				'stroke-width': 2,
 				'stroke-dasharray': state === null ? '5 5' : null
 			}));
@@ -360,14 +363,15 @@ return view.extend({
 		peerList.forEach((item, index) => {
 			const y = peerY[index];
 			const direct = item.link === 'DIRECT';
+			const peerState = direct ? true : item.link === 'RELAY' ? 'warn' : null;
 			const detail = [
 				item.role,
 				item.link,
 				item.latency ? item.latency + ' ms' : null,
 				item.path
 			].filter(Boolean).join(' · ');
-			addLink(centerX + nodeWidth, centerY, rightX, y + nodeHeight / 2, direct);
-			addNode(rightX, y, item.address || _('Unknown peer'), detail || _('Peer details unavailable'), direct, 'peer-' + index);
+			addLink(centerX + nodeWidth, centerY, rightX, y + nodeHeight / 2, peerState);
+			addNode(rightX, y, item.address || _('Unknown peer'), detail || _('Peer details unavailable'), peerState, 'peer-' + index);
 		});
 
 		addNode(centerX, centerY, _('This ZeroTier node'), [ nodeId, nodeState ].filter(Boolean).join(' · '), nodeInfo ? true : null, 'local');
