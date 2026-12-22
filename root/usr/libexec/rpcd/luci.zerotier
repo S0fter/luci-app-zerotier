@@ -585,7 +585,7 @@ known_peers_addresses()
 
 ping_peer()
 {
-	local _node="$1" _ip="$2" _known=0 _output _received
+	local _node="$1" _ip="$2" _known=0 _output _received _file
 	case "$_node" in
 		??????????) ;;
 		*) json_error "Invalid peer address"; return 1 ;;
