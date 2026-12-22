@@ -477,7 +477,7 @@ collect_known_peers()
 		fi
 	fi
 
-	_peer_ids="$(known_peers_ids "$1")"
+	_peer_ids="$(known_peers_ids "$1" | tr '\n' ' ')"
 	_pairs="$(known_peers_network_pairs)"
 	_now="$(date +%s)"
 	: > "$_current_tmp"
