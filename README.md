@@ -117,7 +117,7 @@ This list only controls what the UI shows; it does not add the functionality its
 
 > **Note**: ZeroTier package version **1.16.2 or later** is recommended.
 
-1. Download `luci-app-zerotier` from the [Releases](https://github.com/Ser9ei/luci-app-zerotier/releases) page.
+1. Download `luci-app-zerotier` from the [Releases](https://github.com/S0fter/luci-app-zerotier/releases) page.
 
    Choose the package format appropriate for your OpenWrt release (`.apk` or `.ipk`). The package is architecture-independent.
 
