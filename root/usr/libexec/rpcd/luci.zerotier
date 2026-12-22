@@ -348,7 +348,7 @@ get_networks()
 known_peers_network_pairs()
 (
 	. /usr/share/libubox/jshn.sh
-	local _dump _index _id _device
+	local _dump _index _device
 	_dump="$("$ZEROTIER_CLI" -j listnetworks 2>/dev/null)" || exit 0
 	[ -n "$_dump" ] || exit 0
 	json_init
@@ -560,21 +560,22 @@ EOF
 
 known_peers_addresses()
 {
-	local _node="$1" _known="" _current=""
-	_known="$(awk -F '\t' -v node="$_node" '
+	local _node="$1"
+	awk -F '\t' -v node="$_node" '
+		FILENAME == ARGV[1] {
+			if ($2 == node)
+				current[$1 SUBSEP $2] = 1
+			next
+		}
 		$2 == node {
-			item = $3 " [" $1 "]"
+			state = (current[$1 SUBSEP $2] ? "observed" : "previously seen")
+			item = $3 " [" $1 "] (" state ")"
 			if (out != "")
 				out = out ", "
 			out = out item
 		}
 		END { print out }
-	' /tmp/zerotier-known-peers.tsv 2>/dev/null)"
-	_current="$(awk -F '\t' -v node="$_node" '
-		$2 == node { found = 1 }
-		END { if (found) print "observed"; else print "previous" }
-	' /tmp/zerotier-current-peers.tsv 2>/dev/null)"
-	[ -n "$_known" ] && printf '%s|%s' "$_known" "$_current"
+	' /tmp/zerotier-current-peers.tsv /tmp/zerotier-known-peers.tsv 2>/dev/null
 }
 
 get_peers()
@@ -655,13 +656,9 @@ get_peers()
 		json_add_string "latency" "$latency"
 		json_add_string "link" "$link"
 		json_add_string "path" "$_path_address"
-		local _known_info _known_address _known_state
-		_known_info="$(known_peers_addresses "$address")"
-		_known_address="${_known_info%%|*}"
-		_known_state="${_known_info#*|}"
-		[ "$_known_info" = "$_known_address" ] && _known_state=""
+		local _known_address
+		_known_address="$(known_peers_addresses "$address")"
 		json_add_string "ip_address" "$_known_address"
-		json_add_string "ip_state" "$_known_state"
 		json_close_object
 
 		json_set_namespace "input"
