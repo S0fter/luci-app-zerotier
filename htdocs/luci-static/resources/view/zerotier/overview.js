@@ -307,14 +307,14 @@ return view.extend({
 		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
 		const density = peerList.length <= 16 ? 'comfortable' :
 			peerList.length <= 32 ? 'balanced' : 'compact';
-		const nodeWidth = density === 'comfortable' ? 340 :
-			density === 'balanced' ? 320 : 300;
-		const titleFont = density === 'comfortable' ? 15 :
-			density === 'balanced' ? 14 : 13;
+		const nodeWidth = density === 'comfortable' ? 300 :
+			density === 'balanced' ? 280 : 260;
+		const titleFont = density === 'comfortable' ? 11 :
+			density === 'balanced' ? 10 : 9;
 		const detailFont = density === 'comfortable' ? 13 :
 			density === 'balanced' ? 12 : 11;
-		const titleLineHeight = density === 'comfortable' ? 18 :
-			density === 'balanced' ? 17 : 15;
+		const titleLineHeight = density === 'comfortable' ? 14 :
+			density === 'balanced' ? 13 : 12;
 		const detailLineHeight = density === 'comfortable' ? 16 :
 			density === 'balanced' ? 15 : 14;
 		const leftX = 24;
@@ -322,7 +322,7 @@ return view.extend({
 		const rightX = centerX + nodeWidth + 56;
 		const width = rightX + nodeWidth + 24;
 		const topY = 42;
-		const rowGap = 18;
+		const rowGap = 12;
 		const elements = [];
 
 		function svgElement(name, attrs, content) {
@@ -404,7 +404,7 @@ return view.extend({
 			const detailLines = wrapText(detail || (isNetwork ?
 				_('Network status unavailable') : _('Peer details unavailable')),
 				density === 'comfortable' ? 46 : 42);
-			const height = Math.max(density === 'comfortable' ? 78 : 66,
+			const height = Math.max(density === 'comfortable' ? 68 : 60,
 				34 + titleLines.length * titleLineHeight + detailLines.length * detailLineHeight);
 			let state;
 
