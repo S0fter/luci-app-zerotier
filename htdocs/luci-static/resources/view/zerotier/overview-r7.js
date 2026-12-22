@@ -406,7 +406,7 @@ return view.extend({
 				(item.address || _('Unknown peer'));
 			const knownIPv4s = !isNetwork && item.ip_address ?
 				item.ip_address.split(',').map(function(entry) {
-					const match = entry.match(/^\\s*((?:[0-9]{1,3}\\.){3}[0-9]{1,3})\\s*\\[/);
+					const match = entry.match(/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/);
 					return match ? match[1] : null;
 				}).filter(Boolean) : [];
 			const detail = isNetwork ?
