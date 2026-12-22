@@ -6,7 +6,7 @@
 
 'use strict';
 'require baseclass';
-'require zerotier.status as zt';
+'require zerotier.status-r7 as zt';
 
 return baseclass.extend({
 	title: 'ZeroTier',
