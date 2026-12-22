@@ -217,12 +217,20 @@ jobs:
             exit 1
           fi
 
+          custom_release="$(sed -n 's/^S0FTER_RELEASE:=//p' Makefile)"
+          if [[ ! "$custom_release" =~ ^[0-9]+$ ]]; then
+            echo "::error::S0FTER_RELEASE must be a positive integer."
+            exit 1
+          fi
+
           sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=$upstream_version/" Makefile
           sed -i "s/^UPSTREAM_PKG_RELEASE:=.*/UPSTREAM_PKG_RELEASE:=$upstream_release/" Makefile
+          sed -i "s|^PKG_RELEASE:=.*|PKG_RELEASE:=${upstream_release}.s0fter-r${custom_release}|" Makefile
 
           echo "Upstream version: $upstream_version"
           echo "Upstream release: $upstream_release"
-          echo "S0fter release: $(sed -n 's/^S0FTER_RELEASE:=//p' Makefile)"
+          echo "S0fter release: $custom_release"
+          echo "Effective package release: ${upstream_release}.s0fter-r${custom_release}"
 
       - name: Set up LuCI feed structure
         run: |
