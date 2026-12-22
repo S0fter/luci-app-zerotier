@@ -480,3 +480,43 @@ msgid "ZeroTier is an open source, cross-platform and easy to use virtual LAN."
 msgstr ""
 "ZeroTier — простая в использовании, кроссплатформенная виртуальная локальная "
 "сеть с открытым исходным кодом."
+
+msgid "%d joined networks and %d peers observed by this node."
+msgstr "Этот узел видит %d подключённых сетей и %d узлов."
+
+msgid "Joined networks"
+msgstr "Подключённые сети"
+
+msgid "Network status unavailable"
+msgstr "Состояние сети недоступно"
+
+msgid "Observed peers"
+msgstr "Обнаруженные узлы"
+
+msgid "Peer details unavailable"
+msgstr "Сведения об узле недоступны"
+
+msgid "Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network."
+msgstr "Связи с узлами показывают только наблюдения этого локального узла. Они не отражают всех участников и соединения в сети ZeroTier."
+
+msgid "This ZeroTier node"
+msgstr "Этот узел ZeroTier"
+
+msgid "Topology"
+msgstr "Топология"
+
+msgid "Unable to load topology data."
+msgstr "Не удалось загрузить данные топологии."
+
+msgid "Unknown peer"
+msgstr "Неизвестный узел"
+
+msgid "Unnamed network"
+msgstr "Сеть без имени"
+
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgid "ZeroTier network topology"
+msgstr "Топология сети ZeroTier"
+
