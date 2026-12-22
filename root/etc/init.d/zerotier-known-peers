@@ -1,0 +1,38 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-3.0-only
+
+START=99
+STOP=01
+
+start()
+{
+	return 0
+}
+
+stop()
+{
+	local state_dir="/var/lib/luci-app-zerotier"
+	local ram="$state_dir/known-peers.tsv"
+	local persistent="/etc/zerotier-known-peers.tsv"
+	local lock="$state_dir/known-peers.lock"
+	local tmp="/etc/zerotier-known-peers.tsv.tmp"
+
+	[ -f "$ram" ] || return 0
+
+	# Give an active RPC collection a moment to finish its atomic update.
+	local n=0
+	while [ -d "$lock" ] && [ "$n" -lt 10 ]; do
+		sleep 1
+		n=$((n + 1))
+	done
+
+	cmp -s "$ram" "$persistent" && return 0
+
+	if cp "$ram" "$tmp" && mv "$tmp" "$persistent"; then
+		sync
+	else
+		rm -f "$tmp"
+	fi
+
+	return 0
+}
