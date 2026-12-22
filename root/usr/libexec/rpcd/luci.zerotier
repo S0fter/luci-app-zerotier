@@ -496,7 +496,10 @@ collect_known_peers()
 			[ -d "/sys/class/net/$_device" ] || continue
 
 			_neigh_tmp="/tmp/zerotier-neigh.$_owner"
-			ip neigh show dev "$_device" 2>/dev/null > "$_neigh_tmp"
+			{
+				ip neigh show dev "$_device" 2>/dev/null
+				ip -6 neigh show dev "$_device" 2>/dev/null
+			} > "$_neigh_tmp"
 			while IFS= read -r _entry; do
 				set -- $_entry
 				[ "$#" -ge 2 ] || continue
@@ -544,14 +547,13 @@ EOF
 	fi
 
 	if [ "$_changed" = "1" ]; then
-		_last_flush="$(cat /tmp/zerotier-known-peers.flush 2>/dev/null)"
+		_last_flush="$(stat -c %Y "$_persistent" 2>/dev/null)"
 		case "$_last_flush" in
 			""|*[!0-9]*) _last_flush=0 ;;
 		esac
 		if [ $((_now - _last_flush)) -ge 21600 ]; then
 			cp "$_ram" "$_persistent.tmp" 2>/dev/null &&
-				mv "$_persistent.tmp" "$_persistent" &&
-				echo "$_now" > /tmp/zerotier-known-peers.flush
+				mv "$_persistent.tmp" "$_persistent"
 		fi
 	fi
 
