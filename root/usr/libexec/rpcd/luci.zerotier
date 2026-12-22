@@ -484,6 +484,10 @@ collect_known_peers()
 				????????????????) ;;
 				*) continue ;;
 			esac
+			case "$_network" in
+				*[!0-9a-fA-F]*) continue ;;
+				*) continue ;;
+			esac
 			case "$_device" in
 				""|*[!A-Za-z0-9_.-]*) continue ;;
 			esac
