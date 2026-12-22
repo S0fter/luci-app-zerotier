@@ -582,6 +582,64 @@ known_peers_addresses()
 	' /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv 2>/dev/null
 }
 
+
+ping_peer()
+{
+	local _node="$1" _ip="$2" _known=0 _output _received
+	case "$_node" in
+		??????????) ;;
+		*) json_error "Invalid peer address"; return 1 ;;
+	esac
+	case "$_node" in
+		*[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;;
+	esac
+	case "$_ip" in
+		*[!0-9.]*) json_error "Only IPv4 addresses can be pinged"; return 1 ;;
+	esac
+	printf '%s\n' "$_ip" | awk -F. '
+		NF != 4 { valid = 0; exit }
+		{
+			valid = 1
+			for (i = 1; i <= 4; i++)
+				if ($i == "" || $i !~ /^[0-9]+$/ || $i + 0 > 255)
+					valid = 0
+		}
+		END { exit !valid }
+	' || { json_error "Invalid IPv4 address"; return 1; }
+
+	for _file in /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv /etc/zerotier-known-peers.tsv; do
+		[ -f "$_file" ] || continue
+		if awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { found = 1 } END { exit !found }' "$_file"; then
+			_known=1
+			break
+		fi
+	done
+	[ "$_known" = "1" ] || { json_error "Peer address is not in the local known-peer cache"; return 1; }
+
+	_output="$(ping -c 8 -W 1 "$_ip" 2>&1)"
+	_received="$(printf '%s\n' "$_output" | awk '
+		/packets transmitted/ {
+			for (i = 1; i <= NF; i++)
+				if ($(i + 1) == "packets" && $(i + 2) == "received") {
+					gsub(/,/, "", $i)
+					print $i
+					exit
+				}
+		}
+	')"
+	case "$_received" in
+		""|*[!0-9]*) _received=0 ;;
+	esac
+
+	json_init
+	json_add_object "zerotier"
+	json_add_int "received" "$_received"
+	[ "$_received" -ge 3 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
+	json_close_object
+	json_dump
+	json_cleanup
+}
+
 get_peers()
 {
 	if ! is_executable "$ZEROTIER_CLI"; then
@@ -700,6 +758,11 @@ case "$1" in
 		json_add_object "getPeers"
 		json_close_object
 
+		json_add_object "pingPeer"
+		json_add_string "node" "node"
+		json_add_string "ip" "ip"
+		json_close_object
+
 		json_dump
 		json_cleanup
 		;;
@@ -727,6 +790,14 @@ case "$1" in
 				;;
 			getPeers)
 				get_peers
+				;;
+			pingPeer)
+				read -r input
+				json_load "$input"
+				json_get_var node node
+				json_get_var ip ip
+				json_cleanup
+				ping_peer "$node" "$ip"
 				;;
 			*)
 				json_error "Unknown method: $2"
