@@ -396,7 +396,7 @@ return view.extend({
 				(item.address || _('Unknown peer'));
 			const detail = isNetwork ?
 				[item.network_id, item.device_name, item.ip_address, item.status].filter(Boolean).join(' · ') :
-				[item.role, item.link, item.latency ? item.latency + ' ms' : null, item.path].filter(Boolean).join(' · ');
+				[item.role, item.link, item.latency ? item.latency + ' ms' : null, item.path, item.ip_address ? ((item.ip_state === 'observed' ? _('Observed IP: ') : _('Previously seen IP: ')) + item.ip_address) : null].filter(Boolean).join(' · ');
 			const titleLines = wrapText(title, density === 'comfortable' ? 36 : 34);
 			const detailLines = wrapText(detail || (isNetwork ?
 				_('Network status unavailable') : _('Peer details unavailable')),
