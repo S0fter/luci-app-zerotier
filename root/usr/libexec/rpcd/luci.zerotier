@@ -345,6 +345,232 @@ get_networks()
 	json_cleanup
 }
 
+known_peers_network_pairs()
+(
+	. /usr/share/libubox/jshn.sh
+	local _dump _index _id _device
+	_dump="$("$ZEROTIER_CLI" -j listnetworks 2>/dev/null)" || exit 0
+	[ -n "$_dump" ] || exit 0
+	json_init
+	json_load "{\"networks\":$_dump}" || exit 0
+	json_select networks || exit 0
+	_index=1
+	while json_is_a "$_index" object; do
+		json_select "$_index"
+		json_get_vars id portDeviceName
+		json_select ..
+		if [ -n "$id" -a -n "$portDeviceName" ]; then
+			printf '%s\t%s\n' "$id" "$portDeviceName"
+		fi
+		_index=$((_index+1))
+	done
+)
+
+known_peers_ids()
+(
+	. /usr/share/libubox/jshn.sh
+	local _dump _index _address
+	_dump="$1"
+	[ -n "$_dump" ] || exit 0
+	json_init
+	json_load "{\"peers\":$_dump}" || exit 0
+	json_select peers || exit 0
+	_index=1
+	while json_is_a "$_index" object; do
+		json_select "$_index"
+		json_get_var _address address
+		json_select ..
+		[ -n "$_address" ] && printf '%s\n' "$_address"
+		_index=$((_index+1))
+	done
+)
+
+known_peers_decode_mac()
+{
+	[ "$#" -eq 2 ] || return 1
+	local _nwid="$1" _mac="$2" _n2 _n3 _n4 _n5 _n6
+	case "$_nwid" in
+		????????????????) ;;
+		*) return 1 ;;
+	esac
+	case "$_mac" in
+		??:??:??:??:??:??) ;;
+		*) return 1 ;;
+	esac
+	set -- $(printf '%s' "$_mac" | tr ':' ' ')
+	_n2="$(printf '%s' "$_nwid" | cut -c3-4)"
+	_n3="$(printf '%s' "$_nwid" | cut -c5-6)"
+	_n4="$(printf '%s' "$_nwid" | cut -c7-8)"
+	_n5="$(printf '%s' "$_nwid" | cut -c9-10)"
+	_n6="$(printf '%s' "$_nwid" | cut -c11-12)"
+	printf '%02x%02x%02x%02x%02x\n' \
+		"$((0x$2 ^ 0x$_n2))" \
+		"$((0x$3 ^ 0x$_n3))" \
+		"$((0x$4 ^ 0x$_n4))" \
+		"$((0x$5 ^ 0x$_n5))" \
+		"$((0x$6 ^ 0x$_n6))"
+}
+
+known_peers_record()
+{
+	local _file="$1" _network="$2" _node="$3" _ip="$4" _mac="$5" _now="$6"
+	local _tmp="$_file.tmp.$"
+	[ -f "$_file" ] || : > "$_file"
+	awk -F '\t' -v OFS='\t' \
+		-v nwid="$_network" -v node="$_node" \
+		-v ip="$_ip" -v mac="$_mac" -v now="$_now" '
+		BEGIN { found = 0 }
+		$1 == nwid && $2 == node {
+			if (!found) {
+				print nwid, node, ip, mac, $5, now
+				found = 1
+			}
+			next
+		}
+		{ print }
+		END {
+			if (!found && NR < 4096)
+				print nwid, node, ip, mac, now, now
+		}
+	' "$_file" > "$_tmp" || { rm -f "$_tmp"; return 1; }
+	if ! cmp -s "$_tmp" "$_file"; then
+		mv "$_tmp" "$_file"
+		return 0
+	fi
+	rm -f "$_tmp"
+	return 1
+}
+
+collect_known_peers()
+{
+	local _ram="/tmp/zerotier-known-peers.tsv"
+	local _persistent="/etc/zerotier-known-peers.tsv"
+	local _current="/tmp/zerotier-current-peers.tsv"
+	local _lock="/tmp/zerotier-known-peers.lock"
+	local _pairs _peer_ids _now _changed=0 _last_flush
+	local _network _device _entry _ip _mac _state _node _neigh_tmp
+	local _current_tmp="$_current.tmp.$"
+
+	umask 077
+	if ! mkdir "$_lock" 2>/dev/null; then
+		local _pid
+		_pid="$(cat "$_lock/pid" 2>/dev/null)"
+		if [ -n "$_pid" ] && ! kill -0 "$_pid" 2>/dev/null; then
+			rm -rf "$_lock"
+			mkdir "$_lock" 2>/dev/null || return 0
+		else
+			return 0
+		fi
+	fi
+	echo "$" > "$_lock/pid"
+
+	if [ ! -f "$_ram" ]; then
+		if [ -f "$_persistent" ]; then
+			cp "$_persistent" "$_ram" 2>/dev/null
+		else
+			: > "$_ram"
+		fi
+	fi
+
+	_peer_ids="$(known_peers_ids "$1")"
+	_pairs="$(known_peers_network_pairs)"
+	_now="$(date +%s)"
+	: > "$_current_tmp"
+
+	if [ -n "$_peer_ids" -a -n "$_pairs" ]; then
+		set -f
+		while IFS="$(printf '\t')" read -r _network _device; do
+			case "$_network" in
+				????????????????) ;;
+				*) continue ;;
+			esac
+			case "$_device" in
+				""|*[!A-Za-z0-9_.-]*) continue ;;
+			esac
+			[ -d "/sys/class/net/$_device" ] || continue
+
+			_neigh_tmp="/tmp/zerotier-neigh.$"
+			ip neigh show dev "$_device" 2>/dev/null > "$_neigh_tmp"
+			while IFS= read -r _entry; do
+				set -- $_entry
+				[ "$#" -ge 2 ] || continue
+				_ip="$1"
+				case "$_ip" in
+					*[!0-9a-fA-F:.]*) continue ;;
+				esac
+				_mac=""
+				_state=""
+				while [ "$#" -gt 0 ]; do
+					if [ "$1" = "lladdr" ]; then
+						shift
+						[ "$#" -gt 0 ] && _mac="$1"
+					else
+						_state="$1"
+					fi
+					shift
+				done
+				[ -n "$_mac" ] || continue
+				[ "$_state" != "FAILED" ] || continue
+				case "$_mac" in
+					[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]) ;;
+					*) continue ;;
+				esac
+				_node="$(known_peers_decode_mac "$_network" "$_mac")" || continue
+				case " $_peer_ids " in
+					*" $_node "*) ;;
+					*) continue ;;
+				esac
+				printf '%s\t%s\t%s\t%s\t%s\n' \
+					"$_network" "$_node" "$_ip" "$_mac" "$_state" >> "$_current_tmp"
+				known_peers_record "$_ram" "$_network" "$_node" "$_ip" "$_mac" "$_now" && _changed=1
+			done < "$_neigh_tmp"
+			rm -f "$_neigh_tmp"
+		done <<EOF
+$_pairs
+EOF
+		set +f
+	fi
+
+	if ! cmp -s "$_current_tmp" "$_current"; then
+		mv "$_current_tmp" "$_current"
+	else
+		rm -f "$_current_tmp"
+	fi
+
+	if [ "$_changed" = "1" ]; then
+		_last_flush="$(cat /tmp/zerotier-known-peers.flush 2>/dev/null)"
+		case "$_last_flush" in
+			""|*[!0-9]*) _last_flush=0 ;;
+		esac
+		if [ $((_now - _last_flush)) -ge 21600 ]; then
+			cp "$_ram" "$_persistent.tmp.$" 2>/dev/null &&
+				mv "$_persistent.tmp.$" "$_persistent" &&
+				echo "$_now" > /tmp/zerotier-known-peers.flush
+		fi
+	fi
+
+	rm -rf "$_lock"
+}
+
+known_peers_addresses()
+{
+	local _node="$1" _known="" _current=""
+	_known="$(awk -F '\t' -v node="$_node" '
+		$2 == node {
+			item = $3 " [" $1 "]"
+			if (out != "")
+				out = out ", "
+			out = out item
+		}
+		END { print out }
+	' /tmp/zerotier-known-peers.tsv 2>/dev/null)"
+	_current="$(awk -F '\t' -v node="$_node" '
+		$2 == node { found = 1 }
+		END { if (found) print "observed"; else print "previous" }
+	' /tmp/zerotier-current-peers.tsv 2>/dev/null)"
+	[ -n "$_known" ] && printf '%s|%s' "$_known" "$_current"
+}
+
 get_peers()
 {
 	if ! is_executable "$ZEROTIER_CLI"; then
@@ -359,6 +585,8 @@ get_peers()
 		json_error "Failed to get ZeroTier peer list"
 		return 1
 	fi
+
+	collect_known_peers "$_dump"
 
 	json_set_namespace "input"
 	json_init
@@ -421,6 +649,13 @@ get_peers()
 		json_add_string "latency" "$latency"
 		json_add_string "link" "$link"
 		json_add_string "path" "$_path_address"
+		local _known_info _known_address _known_state
+		_known_info="$(known_peers_addresses "$address")"
+		_known_address="${_known_info%%|*}"
+		_known_state="${_known_info#*|}"
+		[ "$_known_info" = "$_known_address" ] && _known_state=""
+		json_add_string "ip_address" "$_known_address"
+		json_add_string "ip_state" "$_known_state"
 		json_close_object
 
 		json_set_namespace "input"
