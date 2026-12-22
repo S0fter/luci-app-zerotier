@@ -304,7 +304,6 @@ return view.extend({
 		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
 		const width = 1060;
 		const nodeWidth = 300;
-		const nodeGap = 54;
 		const leftX = 24;
 		const centerX = 380;
 		const rightX = 736;
@@ -463,12 +462,15 @@ return view.extend({
 		const localAddresses = networkList.map(function(item) {
 			return item.ip_address || '';
 		}).filter(Boolean).join(' · ');
+		const localIPv4 = (localAddresses.match(/(?:^|\\s)([0-9]{1,3}(?:\\.[0-9]{1,3}){3})(?=\\s|$)/) || [])[1] || '';
+		const localTitle = localIPv4 ? _('This ZeroTier node') + ' · ' + localIPv4 : _('This ZeroTier node');
 		const localDetails = [nodeId, nodeState, localAddresses].filter(Boolean).join(' · ');
+		const localTitleLines = wrapText(localTitle, 34);
 		const localLines = wrapText(localDetails || _('Node details unavailable'), 42);
-		const localHeight = Math.max(66, 30 + (1 + localLines.length) * 15);
+		const localHeight = Math.max(66, 30 + (localTitleLines.length + localLines.length) * 15);
 		const localCard = {
 			x: centerX, y: 0, width: nodeWidth, height: localHeight,
-			titleLines: [_('This ZeroTier node')],
+			titleLines: localTitleLines,
 			detailLines: localLines,
 			state: nodeInfo ? true : null,
 			key: 'local'
