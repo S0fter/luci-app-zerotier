@@ -336,7 +336,7 @@ var status = baseclass.extend({
 							E('a', {
 								target: '_blank',
 								rel: 'noopener noreferrer',
-								href: 'https://github.com/Ser9ei/luci-app-zerotier'
+								href: 'https://github.com/S0fter/luci-app-zerotier'
 							}, 'GitHub'),
 							')'
 						])
