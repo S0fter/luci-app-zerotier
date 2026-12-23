@@ -214,7 +214,7 @@ jobs:
           repositories: openwrt-packages
 
       - name: Checkout central OPKG feed
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: actions/checkout@v4
         with:
           repository: S0fter/openwrt-packages
@@ -318,7 +318,7 @@ jobs:
           test -n "$(ls -A upload 2>/dev/null)"
 
       - name: Publish IPK packages to central feed
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           set -euo pipefail
           mkdir -p feedrepo/packages
