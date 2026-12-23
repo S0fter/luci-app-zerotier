@@ -663,7 +663,7 @@ return view.extend({
 
 		const localAddresses = [];
 		networkList.forEach(function(item) {
-			String(item.ip_address || '').split(/[\\s,]+/).forEach(function(address) {
+			String(item.ip_address || '').split(/[\s,]+/).forEach(function(address) {
 				if (address && localAddresses.indexOf(address) < 0)
 					localAddresses.push(address);
 			});
