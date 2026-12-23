@@ -605,7 +605,7 @@ peer_alias_set()
 	esac
 
 	ensure_persistent_dir || { json_error "Unable to create persistent data directory"; return 1; }
-	_alias="$(printf '%s' "$_alias" | tr '\r\n' '  ')"
+	_alias="$(printf '%s' "$_alias" | tr '\015\012' '  ')"
 	_size="$(printf '%s' "$_alias" | wc -c)"
 	[ "$_size" -le 128 ] || { json_error "Alias is too long (maximum 128 bytes)"; return 1; }
 	if printf '%s' "$_alias" | LC_ALL=C grep -q '[[:cntrl:]]'; then
