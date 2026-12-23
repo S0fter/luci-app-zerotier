@@ -9,7 +9,8 @@
 					"getInitStatus",
 					"getNetworks",
 					"getPeers",
-					"pingPeer"
+					"pingPeer",
+					"setPeerAlias"
 				]
 			},
 			"uci": [ "zerotier" ]
