@@ -448,8 +448,8 @@ return view.extend({
 				'value': currentAlias || '',
 				'placeholder': peerId,
 				'maxlength': 64,
-				'autocomplete': 'nickname',
-				'name': 'zt-peer-alias',
+				'autocomplete': 'off',
+				'spellcheck': 'false',
 				'style': 'width:100%'
 			});
 			const save = E('button', {
@@ -489,6 +489,8 @@ return view.extend({
 			const title = isNetwork ?
 				(item.name || item.network_id || _('Unnamed network')) :
 				(item.alias || _('Unknown'));
+			const networkAddresses = isNetwork && item.ip_address ?
+				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
 			const knownIPv4s = !isNetwork && item.ip_address ?
 				item.ip_address.split(',').map(function(entry) {
 					const match = entry.match(/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/);
@@ -503,7 +505,7 @@ return view.extend({
 				density === 'comfortable' ? 46 : 42);
 			const height = Math.max(density === 'comfortable' ? 68 : 60,
 				34 + titleLines.length * titleLineHeight +
-				knownIPv4s.length * detailLineHeight + detailLines.length * detailLineHeight);
+				(knownIPv4s.length + networkAddresses.length) * detailLineHeight + detailLines.length * detailLineHeight);
 			let state;
 
 			if (isNetwork)
@@ -520,6 +522,7 @@ return view.extend({
 				detailLines: detailLines,
 				state: state,
 				knownIPv4s: knownIPv4s,
+				localAddresses: networkAddresses,
 				peerId: isNetwork ? null : item.address,
 				alias: isNetwork ? '' : (item.alias || ''),
 				key: kind + '-' + index
@@ -664,8 +667,9 @@ return view.extend({
 		const localAddresses = [];
 		networkList.forEach(function(item) {
 			String(item.ip_address || '').split(/[\s,]+/).forEach(function(address) {
-				if (address && localAddresses.indexOf(address) < 0)
-					localAddresses.push(address);
+				const hostAddress = address.replace(/\/[0-9]+$/, '');
+				if (hostAddress && localAddresses.indexOf(hostAddress) < 0)
+					localAddresses.push(hostAddress);
 			});
 		});
 		const localTitleLines = wrapText(_('Me'), 34);
