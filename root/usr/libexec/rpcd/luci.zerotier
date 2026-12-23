@@ -442,11 +442,32 @@ known_peers_record()
 	return 1
 }
 
+ensure_persistent_dir()
+{
+	local _dir="/etc/zerotier-luci"
+
+	umask 077
+	mkdir -p "$_dir" || return 1
+	chmod 700 "$_dir" 2>/dev/null
+
+	if [ ! -f "$_dir/known-peers.tsv" ] && [ -f /etc/zerotier-known-peers.tsv ]; then
+		mv /etc/zerotier-known-peers.tsv "$_dir/known-peers.tsv" 2>/dev/null ||
+			cp /etc/zerotier-known-peers.tsv "$_dir/known-peers.tsv" || return 1
+		chmod 600 "$_dir/known-peers.tsv" 2>/dev/null
+	fi
+
+	if [ ! -f "$_dir/peer-aliases.tsv" ] && [ -f /etc/zerotier-peer-aliases.tsv ]; then
+		mv /etc/zerotier-peer-aliases.tsv "$_dir/peer-aliases.tsv" 2>/dev/null ||
+			cp /etc/zerotier-peer-aliases.tsv "$_dir/peer-aliases.tsv" || return 1
+		chmod 600 "$_dir/peer-aliases.tsv" 2>/dev/null
+	fi
+}
+
 collect_known_peers()
 {
 	local _state_dir="/var/lib/luci-app-zerotier"
 	local _ram="$_state_dir/known-peers.tsv"
-	local _persistent="/etc/zerotier-known-peers.tsv"
+	local _persistent="/etc/zerotier-luci/known-peers.tsv"
 	local _current="$_state_dir/current-peers.tsv"
 	local _lock="$_state_dir/known-peers.lock"
 	local _pairs _peer_ids _now _changed=0 _last_flush
@@ -457,6 +478,7 @@ collect_known_peers()
 
 	umask 077
 	mkdir -p "$_state_dir" || return 0
+	ensure_persistent_dir || return 0
 	if ! mkdir "$_lock" 2>/dev/null; then
 		local _pid
 		_pid="$(cat "$_lock/pid" 2>/dev/null)"
@@ -565,13 +587,14 @@ EOF
 peer_alias_get()
 {
 	local _node="$1"
-	awk -F '\t' -v node="$_node" '$1 == node { print $2; exit }' /etc/zerotier-peer-aliases.tsv 2>/dev/null
+	ensure_persistent_dir || return 0
+	awk -F '\t' -v node="$_node" '$1 == node { print $2; exit }' /etc/zerotier-luci/peer-aliases.tsv 2>/dev/null
 }
 
 peer_alias_set()
 {
-	local _node="$1" _alias="$2" _file="/etc/zerotier-peer-aliases.tsv"
-	local _tmp="/etc/zerotier-peer-aliases.tsv.tmp" _size
+	local _node="$1" _alias="$2" _file="/etc/zerotier-luci/peer-aliases.tsv"
+	local _tmp="/etc/zerotier-luci/peer-aliases.tsv.tmp" _size
 
 	case "$_node" in
 		??????????) ;;
@@ -581,6 +604,8 @@ peer_alias_set()
 		*[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;;
 	esac
 
+	ensure_persistent_dir || { json_error "Unable to create persistent data directory"; return 1; }
+	_alias="$(printf '%s' "$_alias" | tr '\r\n' '  ')"
 	_size="$(printf '%s' "$_alias" | wc -c)"
 	[ "$_size" -le 128 ] || { json_error "Alias is too long (maximum 128 bytes)"; return 1; }
 	if printf '%s' "$_alias" | LC_ALL=C grep -q '[[:cntrl:]]'; then
@@ -662,7 +687,8 @@ ping_peer()
 		END { exit !valid }
 	' || { json_error "Invalid IPv4 address"; return 1; }
 
-	for _file in /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv /etc/zerotier-known-peers.tsv; do
+	ensure_persistent_dir || { json_error "Unable to access persistent peer cache"; return 1; }
+	for _file in /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv /etc/zerotier-luci/known-peers.tsv; do
 		[ -f "$_file" ] || continue
 		if awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { found = 1 } END { exit !found }' "$_file"; then
 			_known=1
@@ -722,7 +748,7 @@ force_save_known_peers()
 	collect_known_peers "$_dump" force
 	json_init
 	json_add_boolean "saved" 1
-	json_add_string "file" "/etc/zerotier-known-peers.tsv"
+	json_add_string "file" "/etc/zerotier-luci/known-peers.tsv"
 	json_dump
 }
 
