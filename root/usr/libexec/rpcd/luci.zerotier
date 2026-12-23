@@ -548,12 +548,12 @@ EOF
 		rm -f "$_current_tmp"
 	fi
 
-	if [ "$_changed" = "1" ]; then
+	if [ "$_changed" = "1" ] || [ "$2" = "force" ]; then
 		_last_flush="$(stat -c %Y "$_persistent" 2>/dev/null)"
 		case "$_last_flush" in
 			""|*[!0-9]*) _last_flush=0 ;;
 		esac
-		if [ $((_now - _last_flush)) -ge 21600 ]; then
+		if [ "$2" = "force" ] || [ $((_now - _last_flush)) -ge 21600 ]; then
 			cp "$_ram" "$_persistent.tmp" 2>/dev/null &&
 				mv "$_persistent.tmp" "$_persistent"
 		fi
@@ -709,6 +709,21 @@ ping_peer()
 	json_close_object
 	json_dump
 	json_cleanup
+}
+
+force_save_known_peers()
+{
+	local _dump
+	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)"
+	[ $? -eq 0 ] && [ -n "$_dump" ] || {
+		json_error "Failed to get ZeroTier peer list"
+		return 1
+	}
+	collect_known_peers "$_dump" force
+	json_init
+	json_add_boolean "saved" 1
+	json_add_string "file" "/etc/zerotier-known-peers.tsv"
+	json_dump
 }
 
 get_peers()
@@ -878,6 +893,9 @@ case "$1" in
 				;;
 			getPeers)
 				get_peers
+				;;
+			forceSaveKnownPeers)
+				force_save_known_peers
 				;;
 			pingPeer)
 				read -r input
