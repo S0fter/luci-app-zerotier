@@ -16,7 +16,7 @@
 		},
 		"write": {
 			"ubus": {
-				"luci.zerotier": [ "setInitAction" ]
+				"luci.zerotier": [ "setInitAction", "setPeerAlias" ]
 			},
 			"uci": [ "zerotier" ]
 		}
