@@ -276,7 +276,7 @@ jobs:
           echo "Using ARCH=${MATRIX_TARGET}-${MATRIX_SDK}"
 
       - name: Build with OpenWrt SDK
-        uses: openwrt/gh-action-sdk@7fc2640243284ecc44f4a9c3f749a61746ee02cb # v11
+        uses: ./.github/actions/openwrt-sdk
         env:
           ARCH: ${{ env.ARCH }}
           FEEDNAME: local
