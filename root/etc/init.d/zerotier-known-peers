@@ -3,36 +3,44 @@
 
 START=99
 STOP=01
+EXTRA_COMMANDS="flush"
+EXTRA_HELP="flush Force-save the known-peer cache to flash"
 
 start()
 {
 	return 0
 }
 
-stop()
+flush()
 {
 	local state_dir="/var/lib/luci-app-zerotier"
 	local ram="$state_dir/known-peers.tsv"
 	local persistent="/etc/zerotier-known-peers.tsv"
 	local lock="$state_dir/known-peers.lock"
 	local tmp="/etc/zerotier-known-peers.tsv.tmp"
+	local n=0
 
 	[ -f "$ram" ] || return 0
 
-	# Give an active RPC collection a moment to finish its atomic update.
-	local n=0
+	umask 077
 	while [ -d "$lock" ] && [ "$n" -lt 10 ]; do
 		sleep 1
 		n=$((n + 1))
 	done
+	[ ! -d "$lock" ] || return 1
 
 	cmp -s "$ram" "$persistent" && return 0
 
 	if cp "$ram" "$tmp" && mv "$tmp" "$persistent"; then
 		sync
-	else
-		rm -f "$tmp"
+		return 0
 	fi
 
-	return 0
+	rm -f "$tmp"
+	return 1
+}
+
+stop()
+{
+	flush
 }
