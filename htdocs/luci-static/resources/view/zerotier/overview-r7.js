@@ -56,6 +56,9 @@ const TOPOLOGY_LAYOUT = {
 	dotOffsetY: 18,
 	dotRadius: 5,
 	cardStrokeWidth: 1.5,
+	linkStrokeWidth: 2,
+	peerIpOffsetX: 30,
+	roleBadgeTextBaselineOffset: 4,
 	cardHoverStrokeWidth: 2.5,
 	localTitleMaxChars: 34,
 	localDetailMaxChars: 42,
@@ -626,7 +629,7 @@ return view.extend({
 				}, null));
 				group.appendChild(svgElement('text', {
 					x: badgeX + badgeWidth / 2,
-					y: card.y + L.roleBadgeTop + L.roleBadgeHeight - 4,
+					y: card.y + L.roleBadgeTop + L.roleBadgeHeight - L.roleBadgeTextBaselineOffset,
 					'font-size': L.roleBadgeFont,
 					'font-weight': 700,
 					'fill': '#ffffff',
@@ -659,8 +662,8 @@ return view.extend({
 
 			(card.knownIPv4s || []).forEach(function(ip, index) {
 				const ipText = svgElement('text', {
-					x: card.x + 30,
-					y: card.y + 29 + card.titleLines.length * titleLineHeight + index * detailLineHeight,
+					x: card.x + L.peerIpOffsetX,
+					y: card.y + L.cardTextTopOffset + card.titleLines.length * titleLineHeight + index * detailLineHeight,
 					fill: 'var(--success-color-high, #299d55)',
 					'font-size': detailFont,
 					'font-weight': 600,
@@ -719,7 +722,7 @@ return view.extend({
 				group.appendChild(ipText);
 			});
 
-			const detailY = card.y + 29 +
+			const detailY = card.y + L.cardTextTopOffset +
 				card.titleLines.length * titleLineHeight +
 				((card.knownIPv4s || []).length + (card.localAddresses || []).length) * detailLineHeight;
 			addText(group, card.x + L.detailLeftOffset, detailY, card.detailLines, {
@@ -735,7 +738,7 @@ return view.extend({
 				stroke: state === 'warn' ? 'var(--warn-color-high, currentColor)' :
 					state === false ? 'var(--error-color-high, currentColor)' :
 					'var(--border-color-medium, currentColor)',
-				'stroke-width': 2,
+				'stroke-width': L.linkStrokeWidth,
 				'stroke-dasharray': state === null ? '5 5' : null,
 				'stroke-opacity': state === null ? 0.8 : 1
 			}, null));
