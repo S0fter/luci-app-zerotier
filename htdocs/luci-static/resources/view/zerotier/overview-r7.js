@@ -13,6 +13,51 @@
 'require tools.widgets as widgets';
 'require zerotier.status-r7 as zt';
 
+/* UI sizing and layout settings. Adjust these values only. */
+const PEER_ALIAS_MAX_LENGTH = 64;
+const TOPOLOGY_LAYOUT = {
+	comfortableMaxPeers: 16,
+	balancedMaxPeers: 32,
+	nodeWidthComfortable: 300,
+	nodeWidthBalanced: 280,
+	nodeWidthCompact: 260,
+	titleFontComfortable: 11,
+	titleFontBalanced: 10,
+	titleFontCompact: 9,
+	detailFontComfortable: 13,
+	detailFontBalanced: 12,
+	detailFontCompact: 11,
+	titleLineHeightComfortable: 14,
+	titleLineHeightBalanced: 13,
+	titleLineHeightCompact: 12,
+	detailLineHeightComfortable: 16,
+	detailLineHeightBalanced: 15,
+	detailLineHeightCompact: 14,
+	titleCharsComfortable: 36,
+	titleCharsCompact: 34,
+	peerTitleCharsWithRole: 25,
+	detailCharsComfortable: 46,
+	detailCharsCompact: 42,
+	columnGap: 56,
+	outerGap: 24,
+	topOffset: 42,
+	rowGap: 12,
+	cardRadius: 8,
+	cardMinHeightComfortable: 68,
+	cardMinHeightCompact: 60,
+	localCardMinHeightComfortable: 78,
+	localCardMinHeightCompact: 66,
+	roleBadgeHeight: 16,
+	roleBadgeRight: 12,
+	roleBadgeTop: 8,
+	roleBadgeFont: 8,
+	planetBadgeWidth: 58,
+	leafBadgeWidth: 44,
+	planetBadgeColor: '#7256a8',
+	leafBadgeColor: '#2879b8',
+	svgMinWidth: 760
+};
+
 const callGetFeatures = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'getFeatures',
@@ -345,6 +390,7 @@ return view.extend({
 
 	renderTopology(networks, peers, nodeInfo) {
 		const SVG_NS = 'http://www.w3.org/2000/svg';
+		const L = TOPOLOGY_LAYOUT;
 		const networkList = Array.isArray(networks) ? networks : [];
 		const peerList = Array.isArray(peers) ? peers : [];
 		const pingResults = this._pingResults || (this._pingResults = {});
@@ -353,24 +399,24 @@ return view.extend({
 		const nodeText = String(nodeInfo || '');
 		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
 		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
-		const density = peerList.length <= 16 ? 'comfortable' :
-			peerList.length <= 32 ? 'balanced' : 'compact';
-		const nodeWidth = density === 'comfortable' ? 300 :
-			density === 'balanced' ? 280 : 260;
-		const titleFont = density === 'comfortable' ? 11 :
-			density === 'balanced' ? 10 : 9;
-		const detailFont = density === 'comfortable' ? 13 :
-			density === 'balanced' ? 12 : 11;
-		const titleLineHeight = density === 'comfortable' ? 14 :
-			density === 'balanced' ? 13 : 12;
-		const detailLineHeight = density === 'comfortable' ? 16 :
-			density === 'balanced' ? 15 : 14;
-		const leftX = 24;
-		const centerX = leftX + nodeWidth + 56;
-		const rightX = centerX + nodeWidth + 56;
-		const width = rightX + nodeWidth + 24;
-		const topY = 42;
-		const rowGap = 12;
+		const density = peerList.length <= L.comfortableMaxPeers ? 'comfortable' :
+			peerList.length <= L.balancedMaxPeers ? 'balanced' : 'compact';
+		const nodeWidth = density === 'comfortable' ? L.nodeWidthComfortable :
+			density === 'balanced' ? L.nodeWidthBalanced : L.nodeWidthCompact;
+		const titleFont = density === 'comfortable' ? L.titleFontComfortable :
+			density === 'balanced' ? L.titleFontBalanced : L.titleFontCompact;
+		const detailFont = density === 'comfortable' ? L.detailFontComfortable :
+			density === 'balanced' ? L.detailFontBalanced : L.detailFontCompact;
+		const titleLineHeight = density === 'comfortable' ? L.titleLineHeightComfortable :
+			density === 'balanced' ? L.titleLineHeightBalanced : L.titleLineHeightCompact;
+		const detailLineHeight = density === 'comfortable' ? L.detailLineHeightComfortable :
+			density === 'balanced' ? L.detailLineHeightBalanced : L.detailLineHeightCompact;
+		const leftX = L.outerGap;
+		const centerX = leftX + nodeWidth + L.columnGap;
+		const rightX = centerX + nodeWidth + L.columnGap;
+		const width = rightX + nodeWidth + L.outerGap;
+		const topY = L.topOffset;
+		const rowGap = L.rowGap;
 		const elements = [];
 
 		function svgElement(name, attrs, content) {
@@ -442,16 +488,16 @@ return view.extend({
 		}
 
 		function editPeerAlias(peerId, currentAlias) {
-			const input = E('input', {
-				type: 'text',
+			const input = E('textarea', {
 				'class': 'cbi-input-text',
-				'value': currentAlias || '',
+				'rows': 1,
+				'maxlength': PEER_ALIAS_MAX_LENGTH,
 				'placeholder': peerId,
-				'maxlength': 64,
 				'autocomplete': 'off',
+				'autocapitalize': 'off',
 				'spellcheck': 'false',
-				'style': 'width:100%'
-			});
+				'style': 'width:100%;min-height:3em;resize:vertical'
+			}, currentAlias || '');
 			const save = E('button', {
 				'class': 'btn cbi-button cbi-button-positive',
 				'type': 'button',
@@ -499,11 +545,13 @@ return view.extend({
 			const detail = isNetwork ?
 				[item.network_id, item.device_name, item.status].filter(Boolean).join(' · ') :
 				[item.address, item.role, item.link, item.path_active ? _('Path active') : item.path_expired ? _('Path expired') : _('No active path'), item.latency ? item.latency + ' ms' : null, item.path].filter(Boolean).join(' · ');
-			const titleLines = wrapText(title, density === 'comfortable' ? 36 : 34);
+			const role = isNetwork ? '' : String(item.role || '').toUpperCase();
+			const titleLines = wrapText(title, role ? L.peerTitleCharsWithRole :
+				(density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact));
 			const detailLines = wrapText(detail || (isNetwork ?
 				_('Network status unavailable') : _('Peer details unavailable')),
-				density === 'comfortable' ? 46 : 42);
-			const height = Math.max(density === 'comfortable' ? 68 : 60,
+				density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact);
+			const height = Math.max(density === 'comfortable' ? L.cardMinHeightComfortable : L.cardMinHeightCompact,
 				34 + titleLines.length * titleLineHeight +
 				(knownIPv4s.length + networkAddresses.length) * detailLineHeight + detailLines.length * detailLineHeight);
 			let state;
@@ -525,6 +573,7 @@ return view.extend({
 				localAddresses: networkAddresses,
 				peerId: isNetwork ? null : item.address,
 				alias: isNetwork ? '' : (item.alias || ''),
+				role: role,
 				key: kind + '-' + index
 			};
 		}
@@ -541,7 +590,7 @@ return view.extend({
 				'var(--text-color-medium, currentColor)';
 
 			const cardRect = svgElement('rect', {
-				x: card.x, y: card.y, width: card.width, height: card.height, rx: 8,
+				x: card.x, y: card.y, width: card.width, height: card.height, rx: L.cardRadius,
 				fill: 'var(--background-color-high, transparent)',
 				stroke: stroke, 'stroke-width': 1.5
 			}, null);
@@ -549,6 +598,23 @@ return view.extend({
 			group.appendChild(svgElement('circle', {
 				cx: card.x + 17, cy: card.y + 18, r: 5, fill: dot
 			}, null));
+			if (card.role === 'PLANET' || card.role === 'LEAF') {
+				const badgeWidth = card.role === 'PLANET' ? L.planetBadgeWidth : L.leafBadgeWidth;
+				const badgeX = card.x + card.width - badgeWidth - L.roleBadgeRight;
+				group.appendChild(svgElement('rect', {
+					x: badgeX, y: card.y + L.roleBadgeTop,
+					width: badgeWidth, height: L.roleBadgeHeight, rx: 4,
+					fill: card.role === 'PLANET' ? L.planetBadgeColor : L.leafBadgeColor
+				}, null));
+				group.appendChild(svgElement('text', {
+					x: badgeX + badgeWidth / 2,
+					y: card.y + L.roleBadgeTop + L.roleBadgeHeight - 4,
+					'font-size': L.roleBadgeFont,
+					'font-weight': 700,
+					'fill': '#ffffff',
+					'text-anchor': 'middle'
+				}, card.role));
+			}
 			const titleElement = addText(group, card.x + 30, card.y + 22, card.titleLines, {
 				fill: 'var(--text-color-high, currentColor)',
 				'font-size': titleFont, 'font-weight': 600,
@@ -674,7 +740,7 @@ return view.extend({
 		});
 		const localTitleLines = wrapText(_('Me'), 34);
 		const localLines = wrapText([nodeId, nodeState].filter(Boolean).join(' · ') || _('Node details unavailable'), 42);
-		const localHeight = Math.max(density === 'comfortable' ? 78 : 66,
+		const localHeight = Math.max(density === 'comfortable' ? L.localCardMinHeightComfortable : L.localCardMinHeightCompact,
 			34 + localTitleLines.length * titleLineHeight +
 			(localAddresses.length + localLines.length) * detailLineHeight);
 		const localCard = {
@@ -703,21 +769,17 @@ return view.extend({
 		const localCenterY = localCard.y + localCard.height / 2;
 
 		elements.push(svgElement('text', {
-			x: leftX, y: 23, fill: 'var(--text-color-high, currentColor)',
+			x: leftX, y: L.topOffset - 19, fill: 'var(--text-color-high, currentColor)',
 			'font-size': titleFont, 'font-weight': 600
 		}, _('Joined networks')));
 		elements.push(svgElement('text', {
-			x: rightX, y: 23, fill: 'var(--text-color-high, currentColor)',
+			x: rightX, y: L.topOffset - 19, fill: 'var(--text-color-high, currentColor)',
 			'font-size': titleFont, 'font-weight': 600
-		}, _('Observed peers')));
+		}, _('Known ZeroTier peers')));
 
 		networkCards.forEach(function(card) {
 			addLink(card.x + card.width, card.y + card.height / 2,
 				centerX, localCenterY, card.state);
-		});
-		peerCards.forEach(function(card) {
-			addLink(centerX + nodeWidth, localCenterY,
-				card.x, card.y + card.height / 2, card.state);
 		});
 
 		networkCards.forEach(addCard);
@@ -728,7 +790,7 @@ return view.extend({
 			viewBox: '0 0 ' + width + ' ' + height,
 			role: 'img',
 			'aria-label': _('ZeroTier network topology'),
-			style: 'display:block;width:100%;min-width:760px;height:auto;color:var(--text-color-high,currentColor)'
+			style: 'display:block;width:100%;min-width:' + L.svgMinWidth + 'px;height:auto;color:var(--text-color-high,currentColor)'
 		}, null);
 		elements.forEach(function(el) {
 			svg.appendChild(el);
@@ -737,7 +799,7 @@ return view.extend({
 		const summary = E('div', { class: 'cbi-map-descr' },
 			_('%d joined networks and %d peers observed by this node.').format(networkList.length, peerList.length));
 		const note = E('div', { class: 'cbi-map-descr' }, [
-			_('Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network.'),
+			_('Known ZeroTier peers are shown separately from joined networks. They are local VL1 observations, not confirmed network members.'),
 			' ',
 			_('Known IPv4 addresses are shown in green. Click an address to run 8 pings; the result shows replies and average latency. Click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
 		]);
