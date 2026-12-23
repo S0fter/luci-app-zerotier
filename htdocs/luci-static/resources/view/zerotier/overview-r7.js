@@ -15,7 +15,11 @@
 
 /* UI sizing and layout settings. Adjust these values only. */
 const PEER_ALIAS_MAX_LENGTH = 64;
+const PEER_PING_COUNT = 8;
 const TOPOLOGY_LAYOUT = {
+	svgNamespace: 'http://www.w3.org/2000/svg',
+	aliasEditorRows: 1,
+	aliasEditorMinHeight: '3em',
 	comfortableMaxPeers: 16,
 	balancedMaxPeers: 32,
 	nodeWidthComfortable: 300,
@@ -43,6 +47,20 @@ const TOPOLOGY_LAYOUT = {
 	topOffset: 42,
 	rowGap: 12,
 	cardRadius: 8,
+	cardBaseHeight: 34,
+	cardTextTopOffset: 29,
+	titleLeftOffset: 30,
+	titleTopOffset: 22,
+	detailLeftOffset: 16,
+	dotOffsetX: 17,
+	dotOffsetY: 18,
+	dotRadius: 5,
+	cardStrokeWidth: 1.5,
+	cardHoverStrokeWidth: 2.5,
+	localTitleMaxChars: 34,
+	localDetailMaxChars: 42,
+	columnHeaderOffsetY: 19,
+	svgBottomPadding: 28,
 	cardMinHeightComfortable: 68,
 	cardMinHeightCompact: 60,
 	localCardMinHeightComfortable: 78,
@@ -389,8 +407,8 @@ return view.extend({
 	},
 
 	renderTopology(networks, peers, nodeInfo) {
-		const SVG_NS = 'http://www.w3.org/2000/svg';
 		const L = TOPOLOGY_LAYOUT;
+		const SVG_NS = L.svgNamespace;
 		const networkList = Array.isArray(networks) ? networks : [];
 		const peerList = Array.isArray(peers) ? peers : [];
 		const pingResults = this._pingResults || (this._pingResults = {});
@@ -490,13 +508,13 @@ return view.extend({
 		function editPeerAlias(peerId, currentAlias) {
 			const input = E('textarea', {
 				'class': 'cbi-input-text',
-				'rows': 1,
+				'rows': TOPOLOGY_LAYOUT.aliasEditorRows,
 				'maxlength': PEER_ALIAS_MAX_LENGTH,
 				'placeholder': peerId,
 				'autocomplete': 'off',
 				'autocapitalize': 'off',
 				'spellcheck': 'false',
-				'style': 'width:100%;min-height:3em;resize:vertical'
+				'style': 'width:100%;min-height:' + TOPOLOGY_LAYOUT.aliasEditorMinHeight + ';resize:vertical'
 			}, currentAlias || '');
 			const save = E('button', {
 				'class': 'btn cbi-button cbi-button-positive',
@@ -552,7 +570,7 @@ return view.extend({
 				_('Network status unavailable') : _('Peer details unavailable')),
 				density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact);
 			const height = Math.max(density === 'comfortable' ? L.cardMinHeightComfortable : L.cardMinHeightCompact,
-				34 + titleLines.length * titleLineHeight +
+				L.cardBaseHeight + titleLines.length * titleLineHeight +
 				(knownIPv4s.length + networkAddresses.length) * detailLineHeight + detailLines.length * detailLineHeight);
 			let state;
 
@@ -592,11 +610,11 @@ return view.extend({
 			const cardRect = svgElement('rect', {
 				x: card.x, y: card.y, width: card.width, height: card.height, rx: L.cardRadius,
 				fill: 'var(--background-color-high, transparent)',
-				stroke: stroke, 'stroke-width': 1.5
+				stroke: stroke, 'stroke-width': L.cardStrokeWidth
 			}, null);
 			group.appendChild(cardRect);
 			group.appendChild(svgElement('circle', {
-				cx: card.x + 17, cy: card.y + 18, r: 5, fill: dot
+				cx: card.x + L.dotOffsetX, cy: card.y + L.dotOffsetY, r: L.dotRadius, fill: dot
 			}, null));
 			if (card.role === 'PLANET' || card.role === 'LEAF') {
 				const badgeWidth = card.role === 'PLANET' ? L.planetBadgeWidth : L.leafBadgeWidth;
@@ -615,7 +633,7 @@ return view.extend({
 					'text-anchor': 'middle'
 				}, card.role));
 			}
-			const titleElement = addText(group, card.x + 30, card.y + 22, card.titleLines, {
+			const titleElement = addText(group, card.x + L.titleLeftOffset, card.y + L.titleTopOffset, card.titleLines, {
 				fill: 'var(--text-color-high, currentColor)',
 				'font-size': titleFont, 'font-weight': 600,
 				'cursor': card.peerId ? 'pointer' : null
@@ -630,8 +648,8 @@ return view.extend({
 			}
 
 			(card.localAddresses || []).forEach(function(address, index) {
-				addText(group, card.x + 30,
-					card.y + 29 + card.titleLines.length * titleLineHeight + index * detailLineHeight,
+				addText(group, card.x + L.titleLeftOffset,
+					card.y + L.cardTextTopOffset + card.titleLines.length * titleLineHeight + index * detailLineHeight,
 					[address], {
 						fill: 'var(--success-color-high, #299d55)',
 						'font-size': detailFont,
@@ -652,16 +670,16 @@ return view.extend({
 					if (!previous || typeof previous !== 'object')
 						return ip;
 					const timing = previous.avg > 0 ? ' · ' + previous.avg + ' ms' : '';
-					return ip + ' (' + previous.received + '/8' + timing + ')';
+					return ip + ' (' + previous.received + '/' + PEER_PING_COUNT + timing + ')';
 				})());
 				ipText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
 				ipText.addEventListener('mouseenter', function() {
 					cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
-					cardRect.setAttribute('stroke-width', '2.5');
+					cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
 				});
 				ipText.addEventListener('mouseleave', function() {
 					cardRect.setAttribute('stroke', stroke);
-					cardRect.setAttribute('stroke-width', '1.5');
+					cardRect.setAttribute('stroke-width', String(L.cardStrokeWidth));
 				});
 				ipText.addEventListener('click', function(ev) {
 					ev.preventDefault();
@@ -682,7 +700,7 @@ return view.extend({
 						const avg = Number(result.avg_ms) || 0;
 						pingResults[pingKey] = { received: received, avg: avg };
 						const timing = avg > 0 ? ' · ' + avg + ' ms' : '';
-						ipText.textContent = ip + ' · ' + received + '/8' + timing;
+						ipText.textContent = ip + ' · ' + received + '/' + PEER_PING_COUNT + timing;
 						ipText.setAttribute('fill', received === 8 ?
 							'var(--success-color-high, #299d55)' :
 							received > 0 ? 'var(--warn-color-high, #c58b22)' :
@@ -704,7 +722,7 @@ return view.extend({
 			const detailY = card.y + 29 +
 				card.titleLines.length * titleLineHeight +
 				((card.knownIPv4s || []).length + (card.localAddresses || []).length) * detailLineHeight;
-			addText(group, card.x + 16, detailY, card.detailLines, {
+			addText(group, card.x + L.detailLeftOffset, detailY, card.detailLines, {
 				fill: 'var(--text-color-medium, currentColor)',
 				'font-size': detailFont
 			}, detailLineHeight);
@@ -738,10 +756,10 @@ return view.extend({
 					localAddresses.push(hostAddress);
 			});
 		});
-		const localTitleLines = wrapText(_('Me'), 34);
-		const localLines = wrapText([nodeId, nodeState].filter(Boolean).join(' · ') || _('Node details unavailable'), 42);
+		const localTitleLines = wrapText(_('Me'), L.localTitleMaxChars);
+		const localLines = wrapText([nodeId, nodeState].filter(Boolean).join(' · ') || _('Node details unavailable'), L.localDetailMaxChars);
 		const localHeight = Math.max(density === 'comfortable' ? L.localCardMinHeightComfortable : L.localCardMinHeightCompact,
-			34 + localTitleLines.length * titleLineHeight +
+			L.cardBaseHeight + localTitleLines.length * titleLineHeight +
 			(localAddresses.length + localLines.length) * detailLineHeight);
 		const localCard = {
 			x: centerX, y: 0, width: nodeWidth, height: localHeight,
@@ -765,11 +783,11 @@ return view.extend({
 		const peerBottom = stackCards(peerCards);
 		const sideBottom = Math.max(networkBottom, peerBottom, topY);
 		localCard.y = Math.max(topY, Math.round((sideBottom - localHeight) / 2));
-		const height = Math.max(sideBottom, localCard.y + localHeight) + 28;
+		const height = Math.max(sideBottom, localCard.y + localHeight) + L.svgBottomPadding;
 		const localCenterY = localCard.y + localCard.height / 2;
 
 		elements.push(svgElement('text', {
-			x: leftX, y: L.topOffset - 19, fill: 'var(--text-color-high, currentColor)',
+			x: leftX, y: L.topOffset - L.columnHeaderOffsetY, fill: 'var(--text-color-high, currentColor)',
 			'font-size': titleFont, 'font-weight': 600
 		}, _('Joined networks')));
 		elements.push(svgElement('text', {
