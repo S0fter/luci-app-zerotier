@@ -9,6 +9,7 @@ on:
       - 'Makefile'
       - 'po/**'
       - '.github/workflows/**'
+      - '.github/actions/**'
 
   pull_request:
     branches: [ "master" ]
