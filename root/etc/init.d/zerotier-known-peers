@@ -3,8 +3,12 @@
 
 START=99
 STOP=01
-EXTRA_COMMANDS="flush"
-EXTRA_HELP="flush Force-save the known-peer cache to flash"
+if type extra_command >/dev/null 2>&1; then
+	extra_command "flush" "Force-save the known-peer cache to flash"
+else
+	EXTRA_COMMANDS="flush"
+	EXTRA_HELP="flush Force-save the known-peer cache to flash"
+fi
 
 start()
 {
