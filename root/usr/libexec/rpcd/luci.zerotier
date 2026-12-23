@@ -307,7 +307,7 @@ get_networks()
 		if json_select "assignedAddresses"; then
 			json_get_values ip_address
 			json_select ..
-			ip_address="$(printf '%s\n' "$ip_address" | sed 's#[[:space:]]*/[^[:space:]]*##g')"
+			ip_address="$(printf '%s\n' "$ip_address" | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
 		fi
 
 		json_select ..
