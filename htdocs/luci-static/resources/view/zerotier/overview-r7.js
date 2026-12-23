@@ -448,6 +448,8 @@ return view.extend({
 				'value': currentAlias || '',
 				'placeholder': peerId,
 				'maxlength': 64,
+				'autocomplete': 'nickname',
+				'name': 'zt-peer-alias',
 				'style': 'width:100%'
 			});
 			const save = E('button', {
@@ -486,14 +488,14 @@ return view.extend({
 			const isNetwork = kind === 'network';
 			const title = isNetwork ?
 				(item.name || item.network_id || _('Unnamed network')) :
-				(item.alias || item.address || _('Unknown peer'));
+				(item.alias || _('Unknown'));
 			const knownIPv4s = !isNetwork && item.ip_address ?
 				item.ip_address.split(',').map(function(entry) {
 					const match = entry.match(/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/);
 					return match ? match[1] : null;
 				}).filter(Boolean) : [];
 			const detail = isNetwork ?
-				[item.network_id, item.device_name, item.ip_address, item.status].filter(Boolean).join(' · ') :
+				[item.network_id, item.device_name, item.status].filter(Boolean).join(' · ') :
 				[item.address, item.role, item.link, item.path_active ? _('Path active') : item.path_expired ? _('Path expired') : _('No active path'), item.latency ? item.latency + ' ms' : null, item.path].filter(Boolean).join(' · ');
 			const titleLines = wrapText(title, density === 'comfortable' ? 36 : 34);
 			const detailLines = wrapText(detail || (isNetwork ?
@@ -558,6 +560,16 @@ return view.extend({
 				});
 			}
 
+			(card.localAddresses || []).forEach(function(address, index) {
+				addText(group, card.x + 30,
+					card.y + 29 + card.titleLines.length * titleLineHeight + index * detailLineHeight,
+					[address], {
+						fill: 'var(--success-color-high, #299d55)',
+						'font-size': detailFont,
+						'font-weight': 600
+					}, detailLineHeight);
+			});
+
 			(card.knownIPv4s || []).forEach(function(ip, index) {
 				const ipText = svgElement('text', {
 					x: card.x + 30,
@@ -621,7 +633,8 @@ return view.extend({
 			});
 
 			const detailY = card.y + 29 +
-				card.titleLines.length * titleLineHeight + (card.knownIPv4s || []).length * detailLineHeight;
+				card.titleLines.length * titleLineHeight +
+				((card.knownIPv4s || []).length + (card.localAddresses || []).length) * detailLineHeight;
 			addText(group, card.x + 16, detailY, card.detailLines, {
 				fill: 'var(--text-color-medium, currentColor)',
 				'font-size': detailFont
@@ -648,20 +661,23 @@ return view.extend({
 			return makeCard(item, 'peer', index);
 		});
 
-		const localAddresses = networkList.map(function(item) {
-			return item.ip_address || '';
-		}).filter(Boolean).join(' · ');
-		const localIPv4 = (localAddresses.match(/(?:^|\s)([0-9]{1,3}(?:\.[0-9]{1,3}){3})(?=\s|$)/) || [])[1] || '';
-		const localTitle = localIPv4 ? _('This ZeroTier node') + ' · ' + localIPv4 : _('This ZeroTier node');
-		const localDetails = [nodeId, nodeState, localAddresses].filter(Boolean).join(' · ');
-		const localTitleLines = wrapText(localTitle, 34);
-		const localLines = wrapText(localDetails || _('Node details unavailable'), 42);
+		const localAddresses = [];
+		networkList.forEach(function(item) {
+			String(item.ip_address || '').split(/[\\s,]+/).forEach(function(address) {
+				if (address && localAddresses.indexOf(address) < 0)
+					localAddresses.push(address);
+			});
+		});
+		const localTitleLines = wrapText(_('Me'), 34);
+		const localLines = wrapText([nodeId, nodeState].filter(Boolean).join(' · ') || _('Node details unavailable'), 42);
 		const localHeight = Math.max(density === 'comfortable' ? 78 : 66,
-			34 + localTitleLines.length * titleLineHeight + localLines.length * detailLineHeight);
+			34 + localTitleLines.length * titleLineHeight +
+			(localAddresses.length + localLines.length) * detailLineHeight);
 		const localCard = {
 			x: centerX, y: 0, width: nodeWidth, height: localHeight,
 			titleLines: localTitleLines,
 			detailLines: localLines,
+			localAddresses: localAddresses,
 			state: nodeInfo ? true : null,
 			key: 'local'
 		};
