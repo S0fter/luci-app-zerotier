@@ -11,7 +11,7 @@
 'require poll';
 'require view';
 'require tools.widgets as widgets';
-'require zerotier.status-r7 as zt';
+'require zerotier.status as zt';
 
 /* UI sizing and layout settings. Adjust these values only. */
 const PEER_ALIAS_MAX_LENGTH = 64;
