@@ -13,13 +13,21 @@
 					"setPeerAlias"
 				]
 			},
-			"uci": [ "zerotier" ]
+			"uci": [
+				"zerotier"
+			]
 		},
 		"write": {
 			"ubus": {
-				"luci.zerotier": [ "setInitAction", "setPeerAlias" ]
+				"luci.zerotier": [
+					"setInitAction",
+					"setPeerAlias",
+					"forceSaveKnownPeers"
+				]
 			},
-			"uci": [ "zerotier" ]
+			"uci": [
+				"zerotier"
+			]
 		}
 	}
 }
