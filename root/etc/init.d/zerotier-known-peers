@@ -19,10 +19,19 @@ flush()
 {
 	local state_dir="/var/lib/luci-app-zerotier"
 	local ram="$state_dir/known-peers.tsv"
-	local persistent="/etc/zerotier-known-peers.tsv"
+	local persistent="/etc/zerotier-luci/known-peers.tsv"
 	local lock="$state_dir/known-peers.lock"
-	local tmp="/etc/zerotier-known-peers.tsv.tmp"
+	local tmp="/etc/zerotier-luci/known-peers.tsv.tmp"
 	local n=0
+
+	umask 077
+	mkdir -p /etc/zerotier-luci || return 1
+	chmod 700 /etc/zerotier-luci 2>/dev/null
+	if [ ! -f "$persistent" ] && [ -f /etc/zerotier-known-peers.tsv ]; then
+		mv /etc/zerotier-known-peers.tsv "$persistent" 2>/dev/null ||
+			cp /etc/zerotier-known-peers.tsv "$persistent" || return 1
+		chmod 600 "$persistent" 2>/dev/null
+	fi
 
 	[ -f "$ram" ] || return 0
 
