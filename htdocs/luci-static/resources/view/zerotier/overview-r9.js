@@ -527,7 +527,7 @@ return view.extend({
 				'style': 'width:100%;min-height:' + TOPOLOGY_LAYOUT.aliasEditorMinHeight + ';padding:0.5em;white-space:pre-wrap;overflow-wrap:anywhere'
 			}, currentAlias || '');
 			input.addEventListener('keydown', function(ev) {
-				if (ev.key === 'Enter') {
+				if (ev.key === 'Enter' && !ev.isComposing) {
 					ev.preventDefault();
 				}
 			});
@@ -605,7 +605,7 @@ return view.extend({
 				status = String(item.status || _('Unknown')).toUpperCase();
 				detailRows = [ [item.network_id, item.device_name].filter(Boolean).join(' · ') || _('Network details unavailable') ]
 					.map(function(value) { return wrapText(value, detailMaxChars); });
-				state = item.status === 'OK' ? true : item.status ? false : null;
+				state = item.status === 'OK' ? true : item.status === 'ACCESS_DENIED' ? false : item.status ? 'warn' : null;
 			}
 			const detailLineCount = detailRows.reduce(function(total, row) {
 				return total + row.length;
@@ -673,7 +673,8 @@ return view.extend({
 			else if (card.kind === 'network') {
 				badgeText = card.status;
 				badgeColor = card.state === true ? L.networkBadgeColor :
-					card.state === false ? 'var(--error-color-high, #b44)' : 'var(--text-color-medium, #777)';
+					card.state === false ? 'var(--error-color-high, #b44)' :
+					card.state === 'warn' ? 'var(--warn-color-high, #c58b22)' : 'var(--text-color-medium, #777)';
 				badgeWidth = Math.min(112, Math.max(38, badgeText.length * 5.5 + 14));
 			}
 			if (badgeText) {
