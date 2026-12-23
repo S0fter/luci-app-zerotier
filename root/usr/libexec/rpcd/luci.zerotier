@@ -397,6 +397,7 @@ known_peers_decode_mac()
 		??:??:??:??:??:??) ;;
 		*) return 1 ;;
 	esac
+	# shellcheck disable=SC2046
 	set -- $(printf '%s' "$_mac" | tr ':' ' ')
 	_n2="$(printf '%s' "$_nwid" | cut -c13-14)"
 	_n3="$(printf '%s' "$_nwid" | cut -c11-12)"
@@ -525,6 +526,7 @@ collect_known_peers()
 				ip -6 neigh show dev "$_device" 2>/dev/null
 			} > "$_neigh_tmp"
 			while IFS= read -r _entry; do
+				# shellcheck disable=SC2086
 				set -- $_entry
 				[ "$#" -ge 2 ] || continue
 				_ip="$1"
@@ -740,8 +742,11 @@ ping_peer()
 force_save_known_peers()
 {
 	local _dump
-	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)"
-	[ $? -eq 0 ] && [ -n "$_dump" ] || {
+	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)" || {
+		json_error "Failed to get ZeroTier peer list"
+		return 1
+	}
+	[ -n "$_dump" ] || {
 		json_error "Failed to get ZeroTier peer list"
 		return 1
 	}
@@ -926,6 +931,8 @@ case "$1" in
 			pingPeer)
 				read -r input
 				json_load "$input"
+				node=''
+				ip=''
 				json_get_var node node
 				json_get_var ip ip
 				json_cleanup
