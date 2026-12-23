@@ -33,8 +33,8 @@ jobs:
       - name: Install ShellCheck
         env:
           # CI Variables, example: CI_SHELLCHECK_VERSION=v0.11.0 and CI_SHELLCHECK_SHA256 =8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
-          SHELLCHECK_VERSION: ${{ vars.CI_SHELLCHECK_VERSION }}
-          SHELLCHECK_SHA256: ${{ vars.CI_SHELLCHECK_SHA256 }}
+          SHELLCHECK_VERSION: ${{ vars.CI_SHELLCHECK_VERSION || 'v0.11.0' }}
+          SHELLCHECK_SHA256: ${{ vars.CI_SHELLCHECK_SHA256 || '8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198' }}
         run: |
           set -euo pipefail
 
