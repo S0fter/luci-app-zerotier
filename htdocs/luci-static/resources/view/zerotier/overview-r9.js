@@ -587,7 +587,7 @@ return view.extend({
 			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
 			const detailMaxChars = density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact;
 			let detailRows;
-			let state = null;
+			let state;
 			let role = '';
 			let status = '';
 			if (isPeer) {
@@ -841,7 +841,6 @@ return view.extend({
 			titleLines: localTitleLines,
 			detailRows: localDetailRows,
 			localAddresses: localAddresses,
-			state: nodeInfo ? true : null,
 			kind: 'local',
 			key: 'local'
 		};
