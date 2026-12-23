@@ -430,6 +430,7 @@ return view.extend({
 		const content = events.length ? E('table', { class: 'table' }, rows) :
 			E('div', { style: 'padding:0.75em' }, _('No peer changes observed yet.'));
 		return E('div', {}, [
+			E('h3', {}, _('Recent peer events (this session)')),
 			E('div', { class: 'cbi-map-descr' },
 				_('Peer link and path changes observed by this router during the current LuCI session.')),
 			E('div', {
