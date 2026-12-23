@@ -509,21 +509,21 @@ return view.extend({
 		}
 
 		function editPeerAlias(peerId, currentAlias) {
-			const input = E('textarea', {
+			const input = E('div', {
 				'class': 'cbi-input-text',
-				'rows': TOPOLOGY_LAYOUT.aliasEditorRows,
-				'maxlength': PEER_ALIAS_MAX_LENGTH,
-				'placeholder': peerId,
-				'autocomplete': 'off',
-				'autocapitalize': 'off',
+				'contenteditable': 'true',
+				'role': 'textbox',
+				'aria-label': _('Peer alias'),
 				'spellcheck': 'false',
-				'style': 'width:100%;min-height:' + TOPOLOGY_LAYOUT.aliasEditorMinHeight + ';resize:vertical'
+				'data-lpignore': 'true',
+				'data-1p-ignore': 'true',
+				'style': 'width:100%;min-height:' + TOPOLOGY_LAYOUT.aliasEditorMinHeight + ';padding:0.5em;white-space:pre-wrap;overflow-wrap:anywhere'
 			}, currentAlias || '');
 			const save = E('button', {
 				'class': 'btn cbi-button cbi-button-positive',
 				'type': 'button',
 				'click': function() {
-					const alias = input.value.trim();
+					const alias = input.textContent.trim();
 					save.disabled = true;
 					callSetPeerAlias(peerId, alias).then(function(res) {
 						const result = res?.zerotier || res || {};
