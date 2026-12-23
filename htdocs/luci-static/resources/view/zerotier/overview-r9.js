@@ -584,7 +584,7 @@ return view.extend({
 					return match ? match[1] : null;
 				}).filter(Boolean) : [];
 			const maxChars = density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact;
-			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : maxChars);
+			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
 			const detailMaxChars = density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact;
 			let detailRows;
 			let state = null;
