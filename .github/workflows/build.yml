@@ -8,6 +8,7 @@ on:
       - 'root/**'
       - 'Makefile'
       - 'po/**'
+      - '.github/workflows/**'
 
   pull_request:
     branches: [ "master" ]
@@ -16,11 +17,12 @@ on:
       - 'root/**'
       - 'Makefile'
       - 'po/**'
+      - '.github/workflows/**'
 
   workflow_dispatch:
     inputs:
       mode:
-        description: "Select build mode: normal or fast (skip functional package build dependency)"
+        description: "normal builds IPK; fast runs checks without the SDK build"
         required: true
         default: fast
         type: choice
@@ -78,7 +80,10 @@ jobs:
             fi
           done
 
-          if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "pull_request" ]; then
+          if [ "$EVENT_NAME" = "push" ]; then
+            SELECTED="last"
+            MODE="normal"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
             SELECTED="last"
             MODE="fast"
           else
@@ -117,8 +122,24 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           echo "mode=$MODE matrix=$MATRIX"
 
+  fast-summary:
+    name: Fast checks only
+    if: needs.prepare.outputs.mode == 'fast'
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain skipped SDK build
+        run: |
+          {
+            echo "## Fast mode"
+            echo
+            echo "SDK compilation was intentionally skipped. ESLint, ShellCheck, i18n and CodeQL run in their own workflows."
+            echo "Run this workflow manually with mode=normal to build and upload IPK artifacts."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build ${{ matrix.version }} (${{ matrix.sdk }})
+    if: needs.prepare.outputs.mode == 'normal'
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -183,7 +204,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Generate feed repository token
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         id: feed-token
         uses: actions/create-github-app-token@v1
         with:
