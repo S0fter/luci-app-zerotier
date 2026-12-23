@@ -535,13 +535,13 @@ return view.extend({
 				ev.preventDefault();
 				const clipboard = ev.clipboardData || window.clipboardData;
 				const text = clipboard ? clipboard.getData('text') : '';
-				document.execCommand('insertText', false, text.replace(/[\\r\\n]+/g, ' '));
+				document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '));
 			});
 			const save = E('button', {
 				'class': 'btn cbi-button cbi-button-positive',
 				'type': 'button',
 				'click': function() {
-					const alias = (input.innerText || input.textContent).replace(/[\\r\\n]+/g, ' ').trim();
+					const alias = (input.innerText || input.textContent).replace(/[\r\n]+/g, ' ').trim();
 					save.disabled = true;
 					callSetPeerAlias(peerId, alias).then(function(res) {
 						const result = res?.zerotier || res || {};
@@ -577,10 +577,10 @@ return view.extend({
 				(item.alias || _('Unknown')) + ' {' + peerId + '}' :
 				(item.name || item.network_id || _('Unnamed network'));
 			const networkAddresses = isNetwork && item.ip_address ?
-				item.ip_address.split(/[\\s,]+/).filter(Boolean) : [];
+				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
 			const knownIPv4s = isPeer && item.ip_address ?
 				item.ip_address.split(',').map(function(entry) {
-					const match = entry.match(/^\\s*((?:[0-9]{1,3}\\.){3}[0-9]{1,3})\\s*\\[/);
+					const match = entry.match(/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\\[/);
 					return match ? match[1] : null;
 				}).filter(Boolean) : [];
 			const maxChars = density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact;
