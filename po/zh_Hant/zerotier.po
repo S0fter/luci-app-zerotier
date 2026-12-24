@@ -290,16 +290,16 @@ msgstr ""
 msgid "Joined networks reported by the ZeroTier service."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1148
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1166
 msgid ""
-"Known IPv4 addresses are shown in green. Click an address to run 8 pings; "
-"the result shows replies and average latency. Click a peer name to assign or "
-"remove a local alias. Peer and path status are observations from this router "
-"only."
+"Known observed IPv4 and IPv6 addresses are shown in green. Click an address "
+"to run 4 pings; the result shows replies and average latency. Click a peer "
+"name to assign or remove a local alias. Peer and path status are observations "
+"from this router only."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1126
-msgid "Known ZeroTier peers"
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1178
+msgid "Known peers"
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1146
