@@ -1026,8 +1026,8 @@ return view.extend({
 				return false;
 			offlineSeen[deviceId] = true;
 			return true;
-		});
 		}).map(function(device) {
+			
 			return { address: device.id, alias: device.name, ip_address: device.ipv4 || '',
 				ipv4: device.ipv4 || '', ipv6: device.ipv6 || '', offline: true };
 		});
