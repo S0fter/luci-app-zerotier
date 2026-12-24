@@ -941,12 +941,13 @@ return view.extend({
 				const pingKey = primary ? card.peerId + '|' + primary.ip : '';
 				const previous = pingKey ? pingResults[pingKey] : null;
 				const inFlight = pingKey ? pingInFlight[pingKey] === true : false;
-				const marker = previous && previous.received > 0 ? '✓' : inFlight ? '…' : '';
+				const marker = inFlight ? '…' : previous ? (previous.received > 0 ? '✓' : '×') : '';
 				if (marker) {
 					group.appendChild(svgElement('text', {
 						x: card.x + L.dotOffsetX,
 						y: y,
-						fill: inFlight ? 'var(--warn-color-high, #c58b22)' : 'var(--success-color-high, #299d55)',
+						fill: inFlight ? 'var(--warn-color-high, #c58b22)' :
+							previous.received > 0 ? 'var(--success-color-high, #299d55)' : 'var(--error-color-high, #c44)',
 						'font-size': detailFont - 1,
 						'font-weight': 700,
 						'text-anchor': 'middle'
@@ -956,17 +957,18 @@ return view.extend({
 					const addressText = svgElement('text', {
 						x: card.x + L.peerIpOffsetX,
 						y: y,
-						'font-size': detailFont - 1
+						'font-size': detailFont
 					}, null);
+					if (!card.offline)
+						addressText.appendChild(svgElement('title', {}, _('Click an observed address to ping this peer')));
 					available.forEach(function(entry, entryIndex) {
 						const span = svgElement('tspan', {
 							fill: entry.source === 'observed' ?
 								'var(--success-color-high, #299d55)' : 'var(--text-color-medium, #888)',
-							'font-weight': entry.source === 'observed' ? 600 : 400,
-						'cursor': !card.offline && entry.source === 'observed' ? 'pointer' : null
+								'font-weight': entry.source === 'observed' ? 600 : 400,
+							'cursor': !card.offline && entry.source === 'observed' ? 'pointer' : null
 						}, (entryIndex ? ' / ' : '') + entry.ip);
 						if (!card.offline && entry.source === 'observed') {
-							span.appendChild(svgElement('title', {}, _('Click to ping this peer')));
 							span.addEventListener('mouseenter', function() {
 								cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
 								cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
