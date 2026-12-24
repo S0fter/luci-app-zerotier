@@ -525,7 +525,12 @@ return view.extend({
 	showDevicesManager(networks, devices) {
 		const self = this;
 		const sections = [];
-		(networks || []).forEach(function(network) {
+		const networkList = (networks || []).slice();
+		(devices || []).forEach(function(device) {
+			if (!networkList.some(function(network) { return network.network_id === device.network_id; }))
+				networkList.push({ network_id: device.network_id, name: _('Unjoined network') });
+		});
+		networkList.forEach(function(network) {
 			const networkId = network.network_id || '';
 			const records = (devices || []).filter(function(device) {
 				return device.network_id === networkId;
@@ -989,13 +994,13 @@ return view.extend({
 				if (ip)
 					addText(group, titleX, detailY, [ip], {
 						fill: card.offline ? 'var(--text-color-medium, #888)' : 'var(--success-color-high, #299d55)',
-						'font-size': detailFont - 1
+						'font-size': detailFont
 					}, detailLineHeight);
 				detailY += detailLineHeight;
 			});
 			(card.detailRows || []).forEach(function(row) {
 				const lines = Array.isArray(row) ? row : row.lines;
-				const fontSize = !Array.isArray(row) && (row.path || row.active) ? detailFont - 1 : detailFont;
+				const fontSize = !Array.isArray(row) && (row.path || row.active) ? detailFont - L.pathFontSizeReduction : detailFont;
 				addText(group, titleX, detailY, lines, {
 					fill: 'var(--text-color-medium, currentColor)',
 					'font-size': fontSize
