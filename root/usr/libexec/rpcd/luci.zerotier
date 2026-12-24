@@ -457,11 +457,8 @@ ensure_persistent_dir()
 		chmod 600 "$_dir/known-peers.tsv" 2>/dev/null
 	fi
 
-	if [ ! -f "$_dir/peer-aliases.tsv" ] && [ -f /etc/zerotier-peer-aliases.tsv ]; then
-		mv /etc/zerotier-peer-aliases.tsv "$_dir/peer-aliases.tsv" 2>/dev/null ||
-			cp /etc/zerotier-peer-aliases.tsv "$_dir/peer-aliases.tsv" || return 1
-		chmod 600 "$_dir/peer-aliases.tsv" 2>/dev/null
-	fi
+	rm -f "$_dir/peer-aliases.tsv" "$_dir/peer-aliases.tsv.tmp" \
+		/etc/zerotier-peer-aliases.tsv
 }
 
 collect_known_peers()
@@ -588,16 +585,34 @@ EOF
 
 peer_alias_get()
 {
-	local _node="$1"
-	ensure_persistent_dir || return 0
-	awk -F '\t' -v node="$_node" '$1 == node { print $2; exit }' /etc/zerotier-luci/peer-aliases.tsv 2>/dev/null
+	local _node="$1" _section _indexes _idx _id _alias _sections
+	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	_alias="$(uci -q get "$CONFIG.global.peer_alias_$_node" 2>/dev/null)"
+	[ -n "$_alias" ] && { printf '%s\n' "$_alias"; return 0; }
+	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
+	while IFS= read -r _section; do
+		[ -n "$_section" ] || continue
+		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
+		while IFS= read -r _idx; do
+			[ -n "$_idx" ] || continue
+			_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
+			[ "$_id" = "$_node" ] || continue
+			_alias="$(uci -q get "$CONFIG.$_section.device_${_idx}_name" 2>/dev/null)"
+			if [ -n "$_alias" ]; then
+				printf '%s\n' "$_alias"
+				return 0
+			fi
+		done <<EOF
+$_indexes
+EOF
+	done <<EOF
+$_sections
+EOF
 }
 
 peer_alias_set()
 {
-	local _node="$1" _alias="$2" _file="/etc/zerotier-luci/peer-aliases.tsv"
-	local _tmp="/etc/zerotier-luci/peer-aliases.tsv.tmp" _size
-
+	local _node="$1" _alias="$2" _section _sections _indexes _idx _id _found=0 _size
 	case "$_node" in
 		??????????) ;;
 		*) json_error "Invalid peer address"; return 1 ;;
@@ -605,8 +620,7 @@ peer_alias_set()
 	case "$_node" in
 		*[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;;
 	esac
-
-	ensure_persistent_dir || { json_error "Unable to create persistent data directory"; return 1; }
+	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
 	_alias="$(printf '%s' "$_alias" | tr '\015\012' '  ')"
 	_size="$(printf '%s' "$_alias" | wc -c)"
 	[ "$_size" -le 128 ] || { json_error "Alias is too long (maximum 128 bytes)"; return 1; }
@@ -614,36 +628,48 @@ peer_alias_set()
 		json_error "Alias must not contain control characters"
 		return 1
 	fi
-
-	[ -f "$_file" ] || : > "$_file"
-	umask 077
-	awk -F '\t' -v OFS='\t' -v node="$_node" -v alias="$_alias" '
-		$1 == node {
-			if (alias != "")
-				print node, alias
-			found = 1
-			next
-		}
-		{ print }
-		END {
-			if (!found && alias != "")
-				print node, alias
-		}
-	' "$_file" > "$_tmp" || { rm -f "$_tmp"; json_error "Unable to update peer aliases"; return 1; }
-	if ! cmp -s "$_tmp" "$_file"; then
-		mv "$_tmp" "$_file" || { rm -f "$_tmp"; json_error "Unable to save peer alias"; return 1; }
+	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
+	while IFS= read -r _section; do
+		[ -n "$_section" ] || continue
+		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
+		while IFS= read -r _idx; do
+			[ -n "$_idx" ] || continue
+			_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
+			[ "$_id" = "$_node" ] || continue
+			_found=1
+			if [ -n "$_alias" ]; then
+				uci -q set "$CONFIG.$_section.device_${_idx}_name=$_alias" || {
+					json_error "Unable to update member alias"
+					return 1
+				}
+			else
+				uci -q delete "$CONFIG.$_section.device_${_idx}_name"
+			fi
+		done <<EOF
+$_indexes
+EOF
+	done <<EOF
+$_sections
+EOF
+	if [ "$_found" = "1" ]; then
+		uci -q delete "$CONFIG.global.peer_alias_$_node" 2>/dev/null
 	else
-		rm -f "$_tmp"
+		if [ -n "$_alias" ]; then
+			uci -q set "$CONFIG.global.peer_alias_$_node=$_alias" || {
+				json_error "Unable to save peer alias"
+				return 1
+			}
+		else
+			uci -q delete "$CONFIG.global.peer_alias_$_node" 2>/dev/null
+		fi
 	fi
-	chmod 600 "$_file" 2>/dev/null
-
+	uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
 	json_init
 	json_add_object "zerotier"
 	json_add_boolean "result" 1
 	json_dump
 	json_cleanup
 }
-
 
 device_network_section()
 {
