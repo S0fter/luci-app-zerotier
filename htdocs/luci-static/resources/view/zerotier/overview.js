@@ -930,14 +930,6 @@ return view.extend({
 					'fill': '#ffffff', 'text-anchor': 'middle'
 				}, 'ONLINE'));
 			}
-			(card.localAddresses || []).forEach(function(address, index) {
-				addText(group, titleX, addressStartY + index * detailLineHeight,
-					[address], {
-						fill: 'var(--success-color-high, #299d55)',
-						'font-size': detailFont,
-						'font-weight': 600
-					}, detailLineHeight);
-			});
 
 			function renderAddressRow(entries, index) {
 				const y = addressStartY + index * card.ipLineHeight;
