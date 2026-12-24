@@ -537,16 +537,23 @@ return view.extend({
 			const records = (devices || []).filter(function(device) {
 				return device.network_id === networkId;
 			});
-			const rows = records.map(function(device) {
-				return E('div', { class: 'cbi-value' }, [
-					E('div', { class: 'cbi-value-title' }, (device.name || _('Unnamed device')) + ' {' + device.id + '}'),
-					E('div', { class: 'cbi-value-field' }, [
-						E('span', {}, [device.ipv4 || '', device.ipv6 ? ' / ' + device.ipv6 : '']),
-						E('button', {
-							class: 'btn cbi-button cbi-button-action',
-							click: function() { self.showDeviceEditor(networkId, device); }
-						}, _('Edit'))
-					])
+			const rows = records.map(function(device, index) {
+				return E('div', {
+					style: 'display:flex;align-items:center;gap:1em;padding:0.65em 0;' +
+						(index < records.length - 1 ? 'border-bottom:1px solid var(--border-color-medium, currentColor);' : '')
+				}, [
+					E('div', {
+						style: 'flex:1;min-width:0;overflow-wrap:anywhere'
+				}, [
+						E('div', { style: 'font-weight:600' }, (device.name || _('Unnamed device')) + ' {' + device.id + '}'),
+						E('div', { style: 'font-size:0.9em;color:var(--text-color-medium,currentColor);margin-top:0.2em' },
+							[device.ipv4 || '', device.ipv6 ? ' / ' + device.ipv6 : ''])
+					]),
+					E('button', {
+						class: 'btn cbi-button cbi-button-action',
+						style: 'margin-left:auto;flex:0 0 auto',
+						click: function() { self.showDeviceEditor(networkId, device); }
+					}, _('Edit'))
 				]);
 			});
 			const used = {};
@@ -561,10 +568,17 @@ return view.extend({
 					self.showDeviceEditor(networkId, { index: ('00' + next).slice(-3) });
 				}
 			}, _('Add device'));
-			sections.push(E('div', { class: 'cbi-section' }, [
-				E('h4', {}, (network.name || _('Network')) + ' {' + networkId + '}'),
-				...(rows.length ? rows : [ E('div', { class: 'cbi-map-descr' }, _('No configured devices.')) ]),
-				add
+			sections.push(E('div', {
+				class: 'cbi-section',
+				style: 'padding:0.25em 0 0.75em;margin-bottom:1em;border-bottom:1px solid var(--border-color-medium,currentColor)'
+			}, [
+				E('h4', {
+					style: 'font-size:1.08em;font-weight:600;padding:0.65em 0.8em;margin:0 0 0.35em;' +
+						'background:var(--background-color-medium,var(--background-color-high,transparent));' +
+						'border-radius:4px;border-inline-start:3px solid var(--border-color-high,var(--border-color-medium,currentColor))'
+				}, (network.name || _('Network')) + ' {' + networkId + '}'),
+				...(rows.length ? rows : [ E('div', { class: 'cbi-map-descr', style: 'padding:0.5em 0' }, _('No configured devices.')) ]),
+				E('div', { style: 'padding-top:0.65em' }, add)
 			]));
 		});
 		ui.showModal(_('Configured devices'), [
