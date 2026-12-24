@@ -84,7 +84,9 @@ const TOPOLOGY_LAYOUT = {
 	planetBadgeColor: '#7256a8',
 	leafBadgeColor: '#2879b8',
 	svgMinWidth: 760,
-	pathFontSizeReduction: 1
+	pathFontSizeReduction: 2,
+	peerIpLineHeightReduction: 2,
+	networkIfaceGap: 4
 };
 
 const callGetFeatures = rpc.declare({
@@ -736,18 +738,32 @@ return view.extend({
 				(item.name || _('Unnamed network')) + '  {' + String(item.network_id || '') + '}';
 			const networkAddresses = isNetwork && item.ip_address ?
 				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
-			const knownIPv4Values = isPeer ? (item.offline ? [item.ipv4 || ''] :
-				(item.ip_address || '').split(',').map(function(entry) {
-					const match = entry.match(/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/);
-					return match ? match[1] : null;
-				}).filter(Boolean).slice(0, 1)) : [];
-			const knownIPv4s = isPeer ? (knownIPv4Values.length ? knownIPv4Values : ['']) : [];
-			const knownIPv6Values = isPeer ? (item.offline ? [item.ipv6 || ''] :
-				(item.ip_address || '').split(',').map(function(entry) {
-					const match = entry.match(/^\s*([0-9a-fA-F:]+)\s*\[/);
-					return match && match[1].indexOf(':') >= 0 ? match[1] : null;
-				}).filter(Boolean).slice(0, 1)) : [];
-			const knownIPv6s = isPeer ? (knownIPv6Values.length ? knownIPv6Values : ['']) : [];
+			const member = isPeer ? deviceList.find(function(device) {
+				return String(device.id || '').toLowerCase() === peerId.toLowerCase();
+			}) : null;
+			function getObservedAddress(family) {
+				const matcher = family === 4 ?
+					/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/ :
+					/^\s*([0-9a-fA-F:]+)\s*\[/;
+				const entries = String(item.ip_address || '').split(',');
+				for (let i = 0; i < entries.length; i++) {
+					const match = entries[i].match(matcher);
+					if (match && (family === 4 || match[1].indexOf(':') >= 0))
+						return match[1];
+				}
+				return '';
+			}
+			function makeAddressRows(family, configured) {
+				const observed = item.offline ? '' : getObservedAddress(family);
+				const values = [];
+				if (observed)
+					values.push({ ip: observed, source: 'observed' });
+				if (configured && configured !== observed)
+					values.push({ ip: configured, source: 'uci' });
+				return values.length ? values : [{ ip: '', source: 'uci' }];
+			}
+			const knownIPv4s = isPeer ? makeAddressRows(4, member?.ipv4 || item.ipv4 || '') : [];
+			const knownIPv6s = isPeer ? makeAddressRows(6, member?.ipv6 || item.ipv6 || '') : [];
 			const maxChars = density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact;
 			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
 			const detailMaxChars = density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact;
@@ -757,14 +773,19 @@ return view.extend({
 			let status = '';
 			if (isPeer) {
 				role = String(item.role || '').toUpperCase();
-				const pathText = item.path ? _('Path') + ': ' + item.path : _('Path unavailable');
-				const activeText = item.path_active ?
-					(_('Active') + (item.latency ? ' (' + item.latency + ' ms)' : '')) :
-					item.path_expired ? _('Expired') : _('Inactive');
-				detailRows = [
-					{ lines: wrapText(pathText, Math.max(24, detailMaxChars - 6)), path: true },
-					{ lines: wrapText(activeText, detailMaxChars), active: true }
-				];
+				if (item.offline) {
+					detailRows = [];
+				}
+				else {
+					const pathText = item.path ? _('Path') + ': ' + item.path : _('Path unavailable');
+					const statusText = _('Status') + ': ' + (item.path_active ?
+						(_('Active') + (item.latency ? ' (' + item.latency + ' ms)' : '')) :
+						item.path_expired ? _('Expired') : _('Inactive'));
+					detailRows = [
+						{ lines: wrapText(pathText, Math.max(24, detailMaxChars - 6)), path: true },
+						{ lines: wrapText(statusText, detailMaxChars), active: true }
+					];
+				}
 				state = item.link === 'DIRECT' ? true : item.link === 'RELAY' ? 'warn' : null;
 			}
 			else {
@@ -775,9 +796,12 @@ return view.extend({
 			const detailLineCount = detailRows.reduce(function(total, row) {
 				return total + (Array.isArray(row) ? row.length : row.lines.length);
 			}, 0);
+			const ipLineHeight = Math.max(1, detailLineHeight - L.peerIpLineHeightReduction);
 			const height = Math.max(density === 'comfortable' ? L.cardMinHeightComfortable : L.cardMinHeightCompact,
 				L.cardBaseHeight + titleLines.length * titleLineHeight +
-				(knownIPv4s.length + knownIPv6s.length + networkAddresses.length) * detailLineHeight + detailLineCount * detailLineHeight);
+				(knownIPv4s.length + knownIPv6s.length) * ipLineHeight +
+				networkAddresses.length * detailLineHeight + detailLineCount * detailLineHeight +
+				(isNetwork && networkAddresses.length && item.device_name ? L.networkIfaceGap : 0));
 			return {
 				x: isNetwork ? leftX : item.offline ? centerX : rightX,
 				y: 0,
@@ -788,6 +812,7 @@ return view.extend({
 				state: state,
 				knownIPv4s: knownIPv4s,
 				knownIPv6s: knownIPv6s,
+				ipLineHeight: ipLineHeight,
 				offline: item.offline === true,
 				localAddresses: networkAddresses,
 				peerId: isPeer ? peerId : null,
@@ -914,96 +939,105 @@ return view.extend({
 					}, detailLineHeight);
 			});
 
-			(card.knownIPv4s || []).forEach(function(ip, index) {
-				const pingKey = card.peerId + '|' + ip;
-				const previous = pingResults[pingKey];
-				const successful = previous && previous.received > 0;
-				if (!ip)
-					return;
-				const ipText = svgElement('text', {
-					x: card.x + L.peerIpOffsetX,
-					y: addressStartY + index * detailLineHeight,
-					fill: card.offline ? 'var(--text-color-medium, #888)' : 'var(--success-color-high, #299d55)',
-					'font-size': detailFont,
-					'font-weight': 600,
-					'cursor': card.offline ? null : 'pointer'
-				}, ip + (successful ? ' ✓' : ''));
-				const statsText = svgElement('text', {
-					x: card.x + card.width - L.pingStatsRightOffset,
-					y: addressStartY + index * detailLineHeight,
-					fill: previous && previous.error ? 'var(--error-color-high, #c44)' :
-						previous && previous.received < PEER_PING_COUNT ? 'var(--warn-color-high, #c58b22)' :
-						'var(--text-color-medium, currentColor)',
-					'font-size': detailFont - 1,
-					'text-anchor': 'end'
-				}, previous && !previous.error ?
-					'(' + previous.received + '/' + PEER_PING_COUNT +
-					(previous.avg > 0 ? ' · ' + previous.avg + ' ms' : '') + ')' :
-					previous && previous.error ? '(' + _('Ping error') + ')' : '');
-				if (!card.offline)
-					ipText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
-				if (!card.offline) {
-				ipText.addEventListener('mouseenter', function() {
-					cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
-					cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
-				});
-				ipText.addEventListener('mouseleave', function() {
-					cardRect.setAttribute('stroke', stroke);
-					cardRect.setAttribute('stroke-width', String(L.cardStrokeWidth));
-				});
-				ipText.addEventListener('click', function(ev) {
-					ev.preventDefault();
-					ev.stopPropagation();
-					if (pingInFlight[pingKey])
-						return;
-					pingInFlight[pingKey] = true;
-					statsText.textContent = '(' + _('Pinging...') + ')';
-					statsText.setAttribute('fill', 'var(--warn-color-high, #c58b22)');
-					ipText.setAttribute('cursor', 'wait');
-					callPingPeer(card.peerId, ip).then(function(res) {
-						const result = res?.zerotier || res || {};
-						if (result.error || result.result === 0)
-							throw new Error(result.error || _('Ping failed'));
-						const received = Number(result.received) || 0;
-						const avg = Number(result.avg_ms) || 0;
-						pingResults[pingKey] = { received: received, avg: avg };
-						ipText.textContent = ip + (received > 0 ? ' ✓' : '');
-						statsText.textContent = '(' + received + '/' + PEER_PING_COUNT +
-							(avg > 0 ? ' · ' + avg + ' ms' : '') + ')';
-						statsText.setAttribute('fill', received === PEER_PING_COUNT ?
-							'var(--success-color-high, #299d55)' :
-							received > 0 ? 'var(--warn-color-high, #c58b22)' :
-							'var(--error-color-high, #c44)');
-					}).catch(function(err) {
-						pingResults[pingKey] = { received: 0, error: true };
-						ipText.textContent = ip;
-						statsText.textContent = '(' + _('Ping error') + ')';
-						statsText.setAttribute('fill', 'var(--error-color-high, #c44)');
-						statsText.appendChild(svgElement('title', {}, String(err.message || err)));
-					}).finally(function() {
-						delete pingInFlight[pingKey];
-						ipText.removeAttribute('cursor');
-					});
-				});
+			function renderAddressRow(entries, index) {
+				const y = addressStartY + index * card.ipLineHeight;
+				const available = entries.filter(function(entry) { return entry.ip; });
+				const primary = available.find(function(entry) { return entry.source === 'observed'; }) || available[0];
+				const pingKey = primary ? card.peerId + '|' + primary.ip : '';
+				const previous = pingKey ? pingResults[pingKey] : null;
+				const inFlight = pingKey ? pingInFlight[pingKey] === true : false;
+				const marker = previous && previous.received > 0 ? '✓' : inFlight ? '…' : '';
+				if (marker) {
+					group.appendChild(svgElement('text', {
+						x: card.x + L.dotOffsetX,
+						y: y,
+						fill: inFlight ? 'var(--warn-color-high, #c58b22)' : 'var(--success-color-high, #299d55)',
+						'font-size': detailFont - 1,
+						'font-weight': 700,
+						'text-anchor': 'middle'
+					}, marker));
 				}
-				group.appendChild(ipText);
-				if (!card.offline)
+				available.forEach(function(entry, entryIndex) {
+					const text = svgElement('text', {
+						x: card.x + L.peerIpOffsetX,
+						y: y,
+						fill: entry.source === 'observed' ?
+							'var(--success-color-high, #299d55)' : 'var(--text-color-medium, #888)',
+						'font-size': detailFont - 1,
+						'font-weight': entry.source === 'observed' ? 600 : 400,
+						'cursor': card.offline ? null : 'pointer'
+					}, (entryIndex ? ' / ' : '') + entry.ip);
+					if (!card.offline) {
+						text.appendChild(svgElement('title', {}, _('Click to ping this peer')));
+						text.addEventListener('mouseenter', function() {
+							cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
+							cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
+						});
+						text.addEventListener('mouseleave', function() {
+							cardRect.setAttribute('stroke', stroke);
+							cardRect.setAttribute('stroke-width', String(L.cardStrokeWidth));
+						});
+						text.addEventListener('click', function(ev) {
+							ev.preventDefault();
+							ev.stopPropagation();
+							const key = card.peerId + '|' + entry.ip;
+							if (pingInFlight[key])
+								return;
+							pingInFlight[key] = true;
+							self.refreshTopology();
+							callPingPeer(card.peerId, entry.ip).then(function(res) {
+								const result = res?.zerotier || res || {};
+							if (result.error || result.result === 0)
+								throw new Error(result.error || _('Ping failed'));
+							pingResults[key] = {
+								received: Number(result.received) || 0,
+								avg: Number(result.avg_ms) || 0
+							};
+						}).catch(function(err) {
+							pingResults[key] = { received: 0, error: true, message: String(err.message || err) };
+						}).finally(function() {
+							delete pingInFlight[key];
+							self.refreshTopology();
+						});
+						});
+					}
+					group.appendChild(text);
+				});
+				if (!card.offline && primary) {
+					const stats = previous && previous.error ? '(' + _('Ping error') + ')' :
+						inFlight ? '(' + _('Pinging...') + ')' :
+						previous ? '(' + previous.received + '/' + PEER_PING_COUNT +
+							(previous.avg > 0 ? ' · ' + previous.avg + ' ms' : '') + ')' : '';
+					const statsText = svgElement('text', {
+						x: card.x + card.width - L.pingStatsRightOffset,
+						y: y,
+						fill: inFlight ? 'var(--warn-color-high, #c58b22)' :
+							previous && previous.error ? 'var(--error-color-high, #c44)' :
+							previous && previous.received < PEER_PING_COUNT ? 'var(--warn-color-high, #c58b22)' :
+							'var(--text-color-medium, currentColor)',
+						'font-size': detailFont - 2,
+						'text-anchor': 'end'
+					}, stats);
+					if (previous && previous.message)
+						statsText.appendChild(svgElement('title', {}, previous.message));
 					group.appendChild(statsText);
-			});
-
-			let detailY = addressStartY +
-				((card.knownIPv4s || []).length + (card.knownIPv6s || []).length + (card.localAddresses || []).length) * detailLineHeight;
-			(card.knownIPv6s || []).forEach(function(ip) {
-				if (ip)
-					addText(group, titleX, detailY, [ip], {
-						fill: card.offline ? 'var(--text-color-medium, #888)' : 'var(--success-color-high, #299d55)',
-						'font-size': detailFont
-					}, detailLineHeight);
+				}
+			}
+			renderAddressRow(card.knownIPv4s || [], 0);
+			renderAddressRow(card.knownIPv6s || [], 1);
+			let detailY = addressStartY + 2 * card.ipLineHeight;
+			(card.localAddresses || []).forEach(function(address) {
+				addText(group, titleX, detailY, [address], {
+					fill: 'var(--success-color-high, #299d55)',
+					'font-size': detailFont,
+					'font-weight': 600
+				}, detailLineHeight);
 				detailY += detailLineHeight;
 			});
 			(card.detailRows || []).forEach(function(row) {
 				const lines = Array.isArray(row) ? row : row.lines;
-				const fontSize = !Array.isArray(row) && (row.path || row.active) ? detailFont - L.pathFontSizeReduction : detailFont;
+				const fontSize = !Array.isArray(row) && row.path ? detailFont - L.pathFontSizeReduction :
+					!Array.isArray(row) && row.active ? detailFont - 1 : detailFont;
 				addText(group, titleX, detailY, lines, {
 					fill: 'var(--text-color-medium, currentColor)',
 					'font-size': fontSize
