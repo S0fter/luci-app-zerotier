@@ -697,7 +697,7 @@ EOF
 set_device()
 {
 	local _network="$1" _index="$2" _name="$3" _id="$4" _ipv4="$5" _ipv6="$6"
-	local _section _other _n _idx _value _field
+	local _section _other _n _idx _value _field _indexes
 	case "$_network" in
 		????????????????) ;;
 		*) json_error "Invalid network ID"; return 1 ;;
@@ -747,12 +747,10 @@ set_device()
 		while [ "$_n" -le 999 ]; do
 			_idx="$(printf '%03d' "$_n")"
 			case " $_existing " in *" $_idx "*) _n=$((_n+1)); continue ;; esac
-			if :; then
-				_section="$_idx"
-				uci -q set "$CONFIG.$_section=network" || { json_error "Unable to create network device section"; return 1; }
-				uci -q set "$CONFIG.$_section.id=$_network" || { json_error "Unable to set network ID"; return 1; }
-				break
-			fi
+			_section="$_idx"
+			uci -q set "$CONFIG.$_section=network" || { json_error "Unable to create network device section"; return 1; }
+			uci -q set "$CONFIG.$_section.id=$_network" || { json_error "Unable to set network ID"; return 1; }
+			break
 			_n=$((_n+1))
 		done
 	fi
