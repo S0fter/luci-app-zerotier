@@ -668,10 +668,10 @@ get_devices()
 		_n=1
 		while [ "$_n" -le 999 ]; do
 			_idx="$(printf '%03d' "$_n")"
-			_name="$(uci -q get "$CONFIG.$_section.device_\${_idx}_name" 2>/dev/null)"
-			_id="$(uci -q get "$CONFIG.$_section.device_\${_idx}_id" 2>/dev/null)"
-			_ipv4="$(uci -q get "$CONFIG.$_section.device_\${_idx}_ipv4" 2>/dev/null)"
-			_ipv6="$(uci -q get "$CONFIG.$_section.device_\${_idx}_ipv6" 2>/dev/null)"
+			_name="$(uci -q get "$CONFIG.$_section.device_${_idx}_name" 2>/dev/null)"
+			_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null)"
+			_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
+			_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null)"
 			if [ -n "$_id" ] || [ -n "$_name" ] || [ -n "$_ipv4" ] || [ -n "$_ipv6" ]; then
 				json_add_object ""
 				json_add_string "network_id" "$_network"
@@ -707,11 +707,15 @@ set_device()
 		*) json_error "Device index must be three digits"; return 1 ;;
 	esac
 	[ "$_index" != "000" ] || { json_error "Invalid device index"; return 1; }
-	case "$_id" in
-		??????????) ;;
-		*) json_error "Device ID must contain 10 hexadecimal characters"; return 1 ;;
-	esac
-	case "$_id" in *[!0-9a-fA-F]*) json_error "Invalid device ID"; return 1 ;; esac
+	if [ -n "$_id" ]; then
+		case "$_id" in
+			??????????) ;;
+			*) json_error "Device ID must contain 10 hexadecimal characters"; return 1 ;;
+		esac
+		case "$_id" in *[!0-9a-fA-F]*) json_error "Invalid device ID"; return 1 ;; esac
+	else
+		[ -z "$_name$_ipv4$_ipv6" ] || { json_error "Device ID is required"; return 1; }
+	fi
 	for _field in "$_name" "$_ipv4" "$_ipv6"; do
 		[ "$(printf '%s' "$_field" | wc -c)" -le 64 ] || { json_error "Device field is too long"; return 1; }
 		if printf '%s' "$_field" | LC_ALL=C grep -q '[[:cntrl:]]'; then
@@ -736,6 +740,18 @@ set_device()
 		done
 	fi
 	[ -n "$_section" ] || { json_error "No free UCI network section"; return 1; }
+	if [ -z "$_id" ]; then
+		for _field in name id ipv4 ipv6; do
+			uci -q delete "$CONFIG.$_section.device_${_index}_$_field"
+		done
+		uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
+		json_init
+		json_add_object "zerotier"
+		json_add_boolean "result" 1
+		json_dump
+		json_cleanup
+		return 0
+	fi
 	_n=1
 	while [ "$_n" -le 999 ]; do
 		_idx="$(printf '%03d' "$_n")"
@@ -747,7 +763,7 @@ set_device()
 				ipv6) _value="$_ipv6" ;;
 			esac
 			[ -n "$_value" ] || continue
-			_other="$(uci -q get "$CONFIG.$_section.device_\${_idx}_$_field" 2>/dev/null)"
+			_other="$(uci -q get "$CONFIG.$_section.device_${_idx}_$_field" 2>/dev/null)"
 			if [ "$_other" = "$_value" ]; then
 				json_error "Duplicate device $_field in this network"
 				return 1
@@ -762,7 +778,7 @@ set_device()
 			ipv4) _value="$_ipv4" ;;
 			ipv6) _value="$_ipv6" ;;
 		esac
-		uci -q set "$CONFIG.$_section.device_\${_index}_$_field=$_value" || {
+		uci -q set "$CONFIG.$_section.device_${_index}_$_field=$_value" || {
 			json_error "Unable to save device field"
 			return 1
 		}

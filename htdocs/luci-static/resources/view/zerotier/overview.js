@@ -119,6 +119,19 @@ const callSetPeerAlias = rpc.declare({
 	expect: { '': {} }
 });
 
+const callGetDevices = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'getDevices',
+	expect: { '': {} }
+});
+
+const callSetDevice = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'setDevice',
+	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6' ],
+	expect: { '': {} }
+});
+
 function hasFeature(features, id) {
 	return Array.isArray(features) && features.indexOf(id) !== -1;
 }
@@ -454,11 +467,110 @@ return view.extend({
 			newScroll.scrollTop = scrollTop;
 	},
 
-	renderTopology(networks, peers, nodeInfo) {
+
+	showDeviceEditor(networkId, device) {
+		const current = device || {};
+		const index = current.index || '001';
+		const name = E('input', { type: 'text', class: 'cbi-input-text', value: current.name || '', maxlength: 64 });
+		const id = E('input', { type: 'text', class: 'cbi-input-text', value: current.id || '', maxlength: 10 });
+		const ipv4 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv4 || '', maxlength: 64 });
+		const ipv6 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv6 || '', maxlength: 64 });
+		const save = E('button', {
+			class: 'btn cbi-button cbi-button-positive',
+			click: function() {
+				save.disabled = true;
+				callSetDevice(networkId, index, name.value.trim(), id.value.trim(),
+					ipv4.value.trim(), ipv6.value.trim()).then(function(res) {
+					const result = res?.zerotier || res || {};
+					if (result.error || result.result === 0)
+						throw new Error(result.error || _('Unable to save device'));
+					ui.hideModal();
+					self.refreshTopology();
+				}).catch(function(err) {
+					save.disabled = false;
+					ui.addNotification(null, E('p', {}, _('Failed to save device: %s').format(err.message || err)), 'error');
+				});
+			}
+		}, _('Save'));
+		const actions = [ E('button', { class: 'btn cbi-button cbi-button-neutral', click: ui.hideModal }, _('Cancel')) ];
+		if (device) {
+			actions.push(E('button', {
+				class: 'btn cbi-button cbi-button-negative',
+				click: function() {
+					callSetDevice(networkId, index, '', '', '', '').then(function(res) {
+						const result = res?.zerotier || res || {};
+						if (result.error || result.result === 0)
+							throw new Error(result.error || _('Unable to remove device'));
+						ui.hideModal();
+						self.refreshTopology();
+					}).catch(function(err) {
+						ui.addNotification(null, E('p', {}, _('Failed to remove device: %s').format(err.message || err)), 'error');
+					});
+				}
+			}, _('Remove')));
+		}
+		actions.push(save);
+		ui.showModal(device ? _('Edit device') : _('Add device'), [
+			E('div', { class: 'cbi-section' }, [
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('Name')), E('div', { class: 'cbi-value-field' }, name) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('ZeroTier node ID')), E('div', { class: 'cbi-value-field' }, id) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv4 address')), E('div', { class: 'cbi-value-field' }, ipv4) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv6 address')), E('div', { class: 'cbi-value-field' }, ipv6) ])
+			]),
+			E('div', { class: 'right' }, actions)
+		]);
+	},
+
+	showDevicesManager(networks, devices) {
+		const self = this;
+		const sections = [];
+		(networks || []).forEach(function(network) {
+			const networkId = network.network_id || '';
+			const records = (devices || []).filter(function(device) {
+				return device.network_id === networkId;
+			});
+			const rows = records.map(function(device) {
+				return E('div', { class: 'cbi-value' }, [
+					E('div', { class: 'cbi-value-title' }, (device.name || _('Unnamed device')) + ' {' + device.id + '}'),
+					E('div', { class: 'cbi-value-field' }, [
+						E('span', {}, [device.ipv4 || '', device.ipv6 ? ' / ' + device.ipv6 : '']),
+						E('button', {
+							class: 'btn cbi-button cbi-button-action',
+							click: function() { self.showDeviceEditor(networkId, device); }
+						}, _('Edit'))
+					])
+				]);
+			});
+			const used = {};
+			records.forEach(function(device) { used[device.index] = true; });
+			let next = 1;
+			while (next <= 999 && used[String(next).padStart(3, '0')])
+				next++;
+			const add = E('button', {
+				class: 'btn cbi-button cbi-button-add',
+				disabled: next > 999,
+				click: function() {
+					self.showDeviceEditor(networkId, { index: String(next).padStart(3, '0') });
+				}
+			}, _('Add device'));
+			sections.push(E('div', { class: 'cbi-section' }, [
+				E('h4', {}, (network.name || _('Network')) + ' {' + networkId + '}'),
+				...(rows.length ? rows : [ E('div', { class: 'cbi-map-descr' }, _('No configured devices.')) ]),
+				add
+			]));
+		});
+		ui.showModal(_('Configured devices'), [
+			...(sections.length ? sections : [ E('p', {}, _('Join a network before adding devices.')) ]),
+			E('div', { class: 'right' }, E('button', { class: 'btn cbi-button cbi-button-neutral', click: ui.hideModal }, _('Close')))
+		]);
+	},
+
+	renderTopology(networks, peers, nodeInfo, devices) {
 		const L = TOPOLOGY_LAYOUT;
 		const SVG_NS = L.svgNamespace;
 		const networkList = Array.isArray(networks) ? networks : [];
-		const peerList = Array.isArray(peers) ? peers : [];
+		const peerList = Array.isArray(peers) ? peers.slice() : [];
+		const deviceList = Array.isArray(devices) ? devices : [];
 		const pingResults = this._pingResults || (this._pingResults = {});
 		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
 		const self = this;
@@ -616,11 +728,12 @@ return view.extend({
 				(item.name || _('Unnamed network')) + ' {' + String(item.network_id || '') + '}';
 			const networkAddresses = isNetwork && item.ip_address ?
 				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
-			const knownIPv4s = isPeer && item.ip_address ?
+			const knownIPv4s = isPeer && item.offline ? [item.ipv4].filter(Boolean) : isPeer && item.ip_address ?
 				item.ip_address.split(',').map(function(entry) {
 					const match = entry.match(/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/);
 					return match ? match[1] : null;
 				}).filter(Boolean) : [];
+			const knownIPv6s = isPeer && item.offline && item.ipv6 ? [item.ipv6] : [];
 			const maxChars = density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact;
 			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
 			const detailMaxChars = density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact;
@@ -655,7 +768,7 @@ return view.extend({
 				L.cardBaseHeight + titleLines.length * titleLineHeight +
 				(knownIPv4s.length + networkAddresses.length) * detailLineHeight + detailLineCount * detailLineHeight);
 			return {
-				x: isNetwork ? leftX : rightX,
+				x: isNetwork ? leftX : item.offline ? centerX : rightX,
 				y: 0,
 				width: nodeWidth,
 				height: height,
@@ -663,6 +776,8 @@ return view.extend({
 				detailRows: detailRows,
 				state: state,
 				knownIPv4s: knownIPv4s,
+				knownIPv6s: knownIPv6s,
+				offline: item.offline === true,
 				localAddresses: networkAddresses,
 				peerId: isPeer ? peerId : null,
 				alias: isPeer ? (item.alias || '') : '',
@@ -678,7 +793,8 @@ return view.extend({
 			const isPeer = card.kind === 'peer';
 			const isLocal = card.kind === 'local';
 			const warning = card.state === 'warn';
-			const stroke = isLocal ? 'var(--primary-color-high, #527da5)' :
+			const stroke = card.offline ? 'var(--border-color-medium, #999)' :
+				isLocal ? 'var(--primary-color-high, #527da5)' :
 				warning ? 'var(--warn-color-high, currentColor)' :
 				card.state === false ? 'var(--error-color-high, currentColor)' :
 				'var(--border-color-medium, currentColor)';
@@ -690,7 +806,8 @@ return view.extend({
 				x: card.x, y: card.y, width: card.width, height: card.height,
 				rx: isPeer ? L.peerCardRadius : (card.kind === 'network' ? 16 : L.squareCardRadius),
 				fill: 'var(--background-color-high, transparent)',
-				stroke: stroke, 'stroke-width': L.cardStrokeWidth
+				stroke: stroke, 'stroke-width': L.cardStrokeWidth,
+				'stroke-dasharray': card.offline ? '5 4' : null
 			}, null);
 			group.appendChild(cardRect);
 			if (isPeer) {
@@ -701,7 +818,12 @@ return view.extend({
 			let badgeText = '';
 			let badgeColor = '';
 			let badgeWidth = 0;
-			if (card.role === 'PLANET' || card.role === 'LEAF') {
+			if (card.offline) {
+				badgeText = 'OFFLINE';
+				badgeColor = 'var(--text-color-medium, #888)';
+				badgeWidth = 58;
+			}
+			else if (card.role === 'PLANET' || card.role === 'LEAF') {
 				badgeText = card.role;
 				badgeColor = card.role === 'PLANET' ? L.planetBadgeColor : L.leafBadgeColor;
 				badgeWidth = card.role === 'PLANET' ? L.planetBadgeWidth : L.leafBadgeWidth;
@@ -778,7 +900,7 @@ return view.extend({
 				const ipText = svgElement('text', {
 					x: card.x + L.peerIpOffsetX,
 					y: addressStartY + index * detailLineHeight,
-					fill: 'var(--success-color-high, #299d55)',
+					fill: card.offline ? 'var(--text-color-medium, #888)' : 'var(--success-color-high, #299d55)',
 					'font-size': detailFont,
 					'font-weight': 600,
 					'cursor': 'pointer'
@@ -844,6 +966,13 @@ return view.extend({
 
 			let detailY = addressStartY +
 				((card.knownIPv4s || []).length + (card.localAddresses || []).length) * detailLineHeight;
+			(card.knownIPv6s || []).forEach(function(ip) {
+				addText(group, titleX, detailY, [ip], {
+					fill: 'var(--text-color-medium, #888)',
+					'font-size': detailFont - 1
+				}, detailLineHeight);
+				detailY += detailLineHeight;
+			});
 			(card.detailRows || []).forEach(function(row) {
 				const lines = Array.isArray(row) ? row : row.lines;
 				const fontSize = !Array.isArray(row) && row.path ?
@@ -860,8 +989,19 @@ return view.extend({
 		const networkCards = networkList.map(function(item, index) {
 			return makeCard(item, 'network', index);
 		});
+		const observedIds = {};
+		peerList.forEach(function(peer) { observedIds[String(peer.address || '').toLowerCase()] = true; });
+		const offlineDevices = deviceList.filter(function(device) {
+			return !observedIds[String(device.id || '').toLowerCase()];
+		}).map(function(device) {
+			return { address: device.id, alias: device.name, ip_address: device.ipv4 || '',
+				ipv4: device.ipv4 || '', ipv6: device.ipv6 || '', offline: true };
+		});
 		const peerCards = peerList.map(function(item, index) {
 			return makeCard(item, 'peer', index);
+		});
+		const offlineCards = offlineDevices.map(function(item, index) {
+			return makeCard(item, 'peer', index + peerCards.length);
 		});
 
 		const localAddresses = [];
@@ -900,9 +1040,15 @@ return view.extend({
 
 		const networkBottom = stackCards(networkCards);
 		const peerBottom = stackCards(peerCards);
-		const sideBottom = Math.max(networkBottom, peerBottom, topY);
 		localCard.y = topY;
-		const height = Math.max(sideBottom, localCard.y + localHeight) + L.svgBottomPadding;
+		let offlineY = localCard.y + localCard.height + L.rowGap * 2;
+		offlineCards.forEach(function(card) {
+			card.y = offlineY;
+			offlineY += card.height + L.rowGap;
+		});
+		const offlineBottom = offlineCards.length ? offlineY - L.rowGap : 0;
+		const sideBottom = Math.max(networkBottom, peerBottom, topY);
+		const height = Math.max(sideBottom, localCard.y + localHeight, offlineBottom) + L.svgBottomPadding;
 
 		elements.push(svgElement('text', {
 			x: leftX, y: L.topOffset - L.columnHeaderOffsetY, fill: 'var(--text-color-high, currentColor)',
@@ -916,6 +1062,7 @@ return view.extend({
 		networkCards.forEach(addCard);
 		addCard(localCard);
 		peerCards.forEach(addCard);
+		offlineCards.forEach(addCard);
 
 		const svg = svgElement('svg', {
 			viewBox: '0 0 ' + width + ' ' + height,
@@ -928,14 +1075,20 @@ return view.extend({
 		});
 
 		const summary = E('div', { class: 'cbi-map-descr' },
-			_('%d joined networks and %d peers observed by this node.').format(networkList.length, peerList.length));
+			_('%d joined networks, %d peers observed, and %d configured devices offline.').format(networkList.length, peerList.length, offlineCards.length));
 		const note = E('div', { class: 'cbi-map-descr' }, [
 			_('Known ZeroTier peers are shown separately from joined networks. They are local VL1 observations, not confirmed network members.'),
 			' ',
 			_('Known IPv4 addresses are shown in green. Click an address to run 8 pings; the result shows replies and average latency. Click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
 		]);
 		
+		const manageButton = E('button', {
+			class: 'btn cbi-button cbi-button-action',
+			click: function() { self.showDevicesManager(networkList, deviceList); }
+		}, _('Manage configured devices'));
+
 		return E('div', {}, [
+			manageButton,
 			summary,
 			E('div', {
 				style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.5em 0;color:var(--text-color-high,inherit);background:var(--background-color-high,transparent)'
@@ -959,13 +1112,15 @@ return view.extend({
 		return Promise.all([
 			callGetNetworks(),
 			peerPromise,
-			this._ztStatus.getServiceStatus()
+			this._ztStatus.getServiceStatus(),
+			callGetDevices()
 		]).then(L.bind(function(results) {
 			this._topologyErrLogged = false;
 			const networks = results[0]?.zerotier?.networks;
 			const peers = results[1]?.zerotier?.peers;
 			const node = results[2]?.node || '';
-			container.replaceChildren(this.renderTopology(networks, peers, node));
+			const devices = results[3]?.zerotier?.devices || [];
+			container.replaceChildren(this.renderTopology(networks, peers, node, devices));
 		}, this)).catch(L.bind(function(err) {
 			if (!this._topologyErrLogged) {
 				this._topologyErrLogged = true;
