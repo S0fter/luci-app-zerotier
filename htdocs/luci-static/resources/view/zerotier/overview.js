@@ -15,7 +15,7 @@
 
 /* UI sizing and layout settings. Adjust these values only. */
 const PEER_ALIAS_MAX_LENGTH = 64;
-const PEER_PING_COUNT = 8;
+const PEER_PING_COUNT = 4;
 const TOPOLOGY_LAYOUT = {
 	svgNamespace: 'http://www.w3.org/2000/svg',
 	aliasEditorRows: 1,
@@ -810,6 +810,7 @@ return view.extend({
 				titleLines: titleLines,
 				detailRows: detailRows,
 				state: state,
+				version: isPeer ? String(item.version || '') : '',
 				knownIPv4s: knownIPv4s,
 				knownIPv6s: knownIPv6s,
 				ipLineHeight: ipLineHeight,
@@ -959,33 +960,35 @@ return view.extend({
 						y: y,
 						'font-size': detailFont
 					}, null);
-					if (!card.offline) addressText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
+					addressText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
 					available.forEach(function(entry, entryIndex) {
+						const entryKey = card.peerId + '|' + entry.ip;
+						const pingResult = pingResults[entryKey];
+						const pingOk = pingResult && pingResult.received > 0;
 						const span = svgElement('tspan', {
-							fill: entry.source === 'observed' ?
+							fill: entry.source === 'observed' || pingOk ?
 								'var(--success-color-high, #299d55)' : 'var(--text-color-medium, #888)',
-								'font-weight': entry.source === 'observed' ? 600 : 400,
-							'cursor': !card.offline && entry.source === 'observed' ? 'pointer' : null
+							'font-weight': entry.source === 'observed' || pingOk ? 600 : 400,
+							'cursor': 'pointer'
 						}, (entryIndex ? ' / ' : '') + entry.ip);
-						if (!card.offline && entry.source === 'observed') {
-							span.addEventListener('mouseenter', function() {
-								cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
-								cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
-							});
-							span.addEventListener('mouseleave', function() {
-								cardRect.setAttribute('stroke', stroke);
-								cardRect.setAttribute('stroke-width', String(L.cardStrokeWidth));
-							});
-							span.addEventListener('click', function(ev) {
-								ev.preventDefault();
-								ev.stopPropagation();
-								const key = card.peerId + '|' + entry.ip;
-								if (pingInFlight[key])
-									return;
-								pingInFlight[key] = true;
-								self.refreshTopology();
-								callPingPeer(card.peerId, entry.ip).then(function(res) {
-									const result = res?.zerotier || res || {};
+						span.addEventListener('mouseenter', function() {
+							cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
+							cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
+						});
+						span.addEventListener('mouseleave', function() {
+							cardRect.setAttribute('stroke', stroke);
+							cardRect.setAttribute('stroke-width', String(L.cardStrokeWidth));
+						});
+						span.addEventListener('click', function(ev) {
+							ev.preventDefault();
+							ev.stopPropagation();
+							const key = card.peerId + '|' + entry.ip;
+							if (pingInFlight[key])
+								return;
+							pingInFlight[key] = true;
+							self.redrawTopology();
+							callPingPeer(card.peerId, entry.ip).then(function(res) {
+								const result = res?.zerotier || res || {};
 								if (result.error || result.result === 0)
 									throw new Error(result.error || _('Ping failed'));
 								pingResults[key] = {
@@ -996,15 +999,13 @@ return view.extend({
 								pingResults[key] = { received: 0, error: true, message: String(err.message || err) };
 							}).finally(function() {
 								delete pingInFlight[key];
-								self.refreshTopology();
+								self.redrawTopology();
 							});
-							});
-						}
-						addressText.appendChild(span);
+						});
 					});
 					group.appendChild(addressText);
 				}
-				if (!card.offline && primary) {
+				if (primary) {
 					const stats = previous && previous.error ? '(' + _('Ping error') + ')' :
 						inFlight ? '(' + _('Pinging...') + ')' :
 						previous ? '(' + previous.received + '/' + PEER_PING_COUNT +
@@ -1043,6 +1044,15 @@ return view.extend({
 					fill: 'var(--text-color-medium, currentColor)',
 					'font-size': fontSize
 				}, detailLineHeight);
+				if (!Array.isArray(row) && row.active && card.version) {
+					group.appendChild(svgElement('text', {
+						x: card.x + card.width - L.pingStatsRightOffset,
+						y: detailY,
+						fill: 'var(--text-color-medium, currentColor)',
+						'font-size': detailFont - 2,
+						'text-anchor': 'end'
+					}, 'ZT: ' + card.version));
+				}
 				detailY += Math.max(1, lines.length) * detailLineHeight;
 			});
 			elements.push(group);
@@ -1116,14 +1126,7 @@ return view.extend({
 		const sideBottom = Math.max(networkBottom, peerBottom, topY);
 		const height = Math.max(sideBottom, localCard.y + localHeight, offlineBottom) + L.svgBottomPadding;
 
-		elements.push(svgElement('text', {
-			x: leftX, y: L.topOffset - L.columnHeaderOffsetY, fill: 'var(--text-color-high, currentColor)',
-			'font-size': titleFont, 'font-weight': 600
-		}, _('Joined networks')));
-		elements.push(svgElement('text', {
-			x: rightX, y: L.topOffset - 19, fill: 'var(--text-color-high, currentColor)',
-			'font-size': titleFont, 'font-weight': 600
-		}, _('Known ZeroTier peers')));
+
 
 		networkCards.forEach(addCard);
 		addCard(localCard);
@@ -1145,22 +1148,32 @@ return view.extend({
 		const note = E('div', { class: 'cbi-map-descr' }, [
 			_('Known ZeroTier peers are shown separately from joined networks. They are local VL1 observations, not confirmed network members.'),
 			' ',
-			_('Known IPv4 addresses are shown in green. Click an address to run 8 pings; the result shows replies and average latency. Click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
+			_('Known IPv4 addresses are shown in green. Click an address to run 4 pings; the result shows replies and average latency. Click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
 		]);
-		
 		const manageButton = E('button', {
 			class: 'btn cbi-button cbi-button-action',
+			style: 'justify-self:center;align-self:center',
 			click: function() { self.showDevicesManager(networkList, deviceList); }
 		}, _('Manage configured devices'));
-
-		return E('div', {}, [
+		const columnHeaders = E('div', {
+			style: 'display:grid;grid-template-columns:repeat(3,' + nodeWidth + 'px);column-gap:' + L.columnGap + 'px;padding:0 ' + L.outerGap + 'px;min-width:' + width + 'px;box-sizing:border-box;align-items:center;margin-bottom:0.4em'
+		}, [
+			E('div', { style: 'text-align:center;font-size:' + (titleFont + 2) + 'px;font-weight:600' }, _('Joined networks')),
 			manageButton,
-			summary,
-			E('div', {
-				style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.5em 0;color:var(--text-color-high,inherit);background:var(--background-color-high,transparent)'
-			}, svg),
-			note
+			E('div', { style: 'text-align:center;font-size:' + (titleFont + 2) + 'px;font-weight:600' }, _('Known peers'))
 		]);
+		const topologyFrame = E('div', {
+			style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.65em 0;color:var(--text-color-high,inherit);background:var(--background-color-high,transparent)'
+		}, [ columnHeaders, svg ]);
+		return E('div', {}, [ summary, topologyFrame, note ]);
+	},
+
+	redrawTopology() {
+		const container = document.getElementById('zerotier-topology');
+		if (container && this._topologyData) {
+			const data = this._topologyData;
+			container.replaceChildren(this.renderTopology(data.networks, data.peers, data.node, data.devices));
+		}
 	},
 
 	refreshTopology() {
@@ -1186,6 +1199,7 @@ return view.extend({
 			const peers = results[1]?.zerotier?.peers;
 			const node = results[2]?.node || '';
 			const devices = results[3]?.zerotier?.devices || [];
+			this._topologyData = { networks: networks, peers: peers, node: node, devices: devices };
 			container.replaceChildren(this.renderTopology(networks, peers, node, devices));
 		}, this)).catch(L.bind(function(err) {
 			if (!this._topologyErrLogged) {
