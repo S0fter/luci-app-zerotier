@@ -8,16 +8,29 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:355
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1109
+msgid ""
+"%d joined networks, %d peers observed, and %d configured devices offline."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:454
+msgid ""
+"A peer missing from the local list is not necessarily offline; the service "
+"reports recently active peers only. Events are kept in memory and reset when "
+"this page is reloaded."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1222
 msgid ""
 "A unique 16-digit hexadecimal identifier for a ZeroTier virtual network."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:317
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1184
 msgid "Absolute path to the optional local.conf file."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:24
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:61
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:762
 msgid "Active"
 msgstr "Активный"
 
@@ -25,71 +38,93 @@ msgstr "Активный"
 msgid "Active Networks"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:400
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:514
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:561
+msgid "Add device"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1267
 msgid "Allow DNS"
 msgstr "Разрешить DNS"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:401
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1268
 msgid "Allow ZeroTier to set DNS servers."
 msgstr "Разрешить ZeroTier настраивать DNS-серверы."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:388
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1255
 msgid ""
 "Allow ZeroTier to set IP addresses and routes (local/private ranges only)."
 msgstr ""
 "Разрешить ZeroTier задавать IP-адреса и маршруты (только локальные/частные "
 "диапазоны)."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:393
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1260
 msgid ""
 "Allow ZeroTier to set global/public/non-private IP addresses and routes."
 msgstr ""
 "Разрешить ZeroTier задавать глобальные/публичные (не частные) IP-адреса и "
 "маршруты."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:397
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1264
 msgid "Allow ZeroTier to set the default route on the system."
 msgstr "Разрешить ZeroTier устанавливать маршрут по умолчанию в системе."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:396
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1263
 msgid "Allow default route"
 msgstr "Разрешить маршрут по умолчанию"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:411
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1278
 msgid "Allow forward"
 msgstr "Разрешить пересылку"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:412
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1279
 msgid "Allow forward traffic from/to the ZeroTier network."
 msgstr "Разрешить пересылку трафика в/из сети ZeroTier."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:392
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1259
 msgid "Allow global IP/route"
 msgstr "Разрешить глобальные IP/маршруты"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:405
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1272
 msgid "Allow input"
 msgstr "Разрешить входящий"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:335
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1202
 msgid "Allow input traffic"
 msgstr "Разрешить входящий трафик"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:406
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1273
 msgid "Allow input traffic from the ZeroTier network."
 msgstr "Разрешить входящий трафик из сети ZeroTier."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:336
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1203
 msgid "Allow input traffic to the ZeroTier daemon."
 msgstr "Разрешить входящий трафик к демону ZeroTier."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:387
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1254
 msgid "Allow managed IP/route"
 msgstr "Разрешить управляемые IP/маршруты"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:313
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:496
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:722
+msgid "Cancel"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:878
+msgid "Click to edit peer alias"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:944
+msgid "Click to ping this peer"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1180
 msgid "Client secret"
 msgstr "Секрет клиента"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:570
+msgid "Close"
+msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:119
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:124
@@ -97,19 +132,23 @@ msgstr "Секрет клиента"
 msgid "Collecting data…"
 msgstr "Сбор данных…"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:325
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1192
 msgid "Config path"
 msgstr "Путь к конфигурации"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:437
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1304
 msgid "Configuration"
 msgstr "Конфигурация"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:330
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:568
+msgid "Configured devices"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1197
 msgid "Copy config path"
 msgstr "Копировать путь к конфигурации"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:331
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1198
 msgid ""
 "Copy the contents of the persistent configuration directory to memory "
 "instead of linking it, this avoids writing to flash."
@@ -123,11 +162,15 @@ msgstr ""
 "Создайте свою сеть ZeroTier или управляйте ею и авторизуйте клиентов, "
 "которым разрешён доступ."
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1310
+msgid "Devices"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:268
 msgid "Disable"
 msgstr "Отключить"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:26
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:63
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:62
 msgid "Disabled"
 msgstr "Отключено"
@@ -140,17 +183,25 @@ msgstr "Отключено в глобальной конфигурации"
 msgid "Disabling ZeroTier service"
 msgstr "Отключение службы ZeroTier"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:60
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:102
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:161
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:203
 msgid "Dismiss"
 msgstr "Закрыть"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:349
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:546
+msgid "Edit"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:514
+msgid "Edit device"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1216
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:256
 msgid "Enable"
 msgstr "Включить"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:425
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1292
 msgid ""
 "Enable network address and port translation (NAT) for outbound traffic for "
 "this network."
@@ -166,20 +217,40 @@ msgstr "Включено"
 msgid "Enabling ZeroTier service"
 msgstr "Включение службы ZeroTier"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1312
+msgid "Events"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:763
+msgid "Expired"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:175
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:195
 msgid "Failed to perform the requested service action: %s"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:508
+msgid "Failed to remove device: %s"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:492
+msgid "Failed to save device: %s"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:714
+msgid "Failed to save peer alias: %s"
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:107
 msgid "For further information, see"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:415
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1282
 msgid "Forward interfaces"
 msgstr "Интерфейсы пересылки"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:307
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1174
 msgid "Global configuration"
 msgstr "Глобальная конфигурация"
 
@@ -187,53 +258,90 @@ msgstr "Глобальная конфигурация"
 msgid "Grant access to ZeroTier configuration"
 msgstr "Предоставить доступ к конфигурации ZeroTier"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:187
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:288
 msgid "IP Address"
 msgstr "IP-адрес"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:24
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:518
+msgid "IPv4 address"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:519
+msgid "IPv6 address"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:61
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:763
 msgid "Inactive"
 msgstr "Неактивный"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:50
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:151
 msgid "Invalid path"
 msgstr "Некорректный путь"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:90
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:191
 msgid "Join ZeroTier"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:349
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:569
+msgid "Join a network before adding devices."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1216
 msgid "Join this ZeroTier network when the service is running."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:218
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1087
+msgid "Joined networks"
+msgstr "Подключённые сети"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:319
 msgid "Joined networks reported by the ZeroTier service."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:249
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1113
+msgid ""
+"Known IPv4 addresses are shown in green. Click an address to run 8 pings; "
+"the result shows replies and average latency. Click a peer name to assign or "
+"remove a local alias. Peer and path status are observations from this router "
+"only."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1091
+msgid "Known ZeroTier peers"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1111
+msgid ""
+"Known ZeroTier peers are shown separately from joined networks. They are "
+"local VL1 observations, not confirmed network members."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:350
 msgid "Latency, ms"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:416
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:429
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1283
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1296
 msgid "Leave empty for all."
 msgstr "Оставьте пустым для всех."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:250
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:351
 msgid "Link"
 msgstr "Канал"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:309
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1176
 msgid "Listen port"
 msgstr "Слушать порт"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:459
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:466
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1332
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1339
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1346
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1352
 msgid "Loading…"
 msgstr "Загрузка…"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:316
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1183
 msgid "Local config path"
 msgstr "Путь к локальной конфигурации"
 
@@ -241,68 +349,96 @@ msgstr "Путь к локальной конфигурации"
 msgid "LuCI app - %s"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:186
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:287
 msgid "MAC Address"
 msgstr "MAC-адрес"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:188
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:289
 msgid "MTU"
 msgstr "MTU"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:428
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1119
+msgid "Manage configured devices"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1295
 msgid "Masquerade interfaces"
 msgstr "Интерфейсы маскарадинга"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:424
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1291
 msgid "Masquerading"
 msgstr "Маскарадинг"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:341
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1049
+msgid "Me"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:73
+msgid "Members"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:516
+msgid "Name"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:563
+msgid "Network"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1208
 msgid "Network - %s"
 msgstr "Сеть - %s"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:183
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:284
 msgid "Network Device"
 msgstr "Сетевое устройство"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:167
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:354
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:268
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1221
 msgid "Network ID"
 msgstr "ID сети"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:216
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:317
 msgid "Network Information"
 msgstr "Информация о Сети"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:166
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:267
 msgid "Network Name"
 msgstr "Название Сети"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:339
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1206
 msgid "Network configuration"
 msgstr "Конфигурация сети"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:35
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:72
 msgid "Networks"
 msgstr "Сети"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:439
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1306
 msgid "Networks Status"
 msgstr "Состояние Сетей"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:341
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1208
 msgid "New Network"
 msgstr "Новая Сеть"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:209
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:564
+msgid "No configured devices."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:310
 msgid "No networks."
 msgstr "Сетей нет"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:225
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:444
+msgid "No peer changes observed yet."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:326
 msgid "No peers."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:34
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:71
 msgid "Node"
 msgstr "Узел"
 
@@ -310,7 +446,7 @@ msgstr "Узел"
 msgid "Node Status"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:99
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:200
 msgid "Only use this if it was sent from someone you trust."
 msgstr ""
 
@@ -322,31 +458,47 @@ msgstr "Открыть сайт"
 msgid "OpenWrt ZeroTier documentation."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:251
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:352
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:760
 msgid "Path"
 msgstr "Путь"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:47
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:148
 msgid "Path must be absolute (start with /)"
 msgstr "Путь должен быть абсолютным (начинаться с /)"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:246
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:760
+msgid "Path unavailable"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:347
 msgid "Peer Address"
 msgstr "Адрес узла"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:241
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:342
 msgid "Peer Information"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:441
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:678
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:723
+msgid "Peer alias"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:448
+msgid ""
+"Peer link and path changes observed by this router during the current LuCI "
+"session."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1308
 msgid "Peers Status"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:243
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:344
 msgid "Peers and paths reported by the ZeroTier service."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:326
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1193
 msgid ""
 "Persistent configuration directory (to keep other configurations such as "
 "controller or moons, etc.)."
@@ -354,23 +506,44 @@ msgstr ""
 "Постоянный каталог конфигурации (для хранения других конфигураций, например "
 "контроллера, moon-узлов и т. д.)."
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:136
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:942
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:980
+msgid "Ping error"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:966
+msgid "Ping failed"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:960
+msgid "Pinging..."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:237
 msgid "QR"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:58
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:159
 msgid ""
 "QR code generation requires the luci-lib-uqr package, which is not "
 "installed. Install it and try again."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:56
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:157
 msgid "QR code is not available"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:189
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:290
 msgid "Received"
 msgstr "Получено"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:446
+msgid "Recent peer events (this session)"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:511
+msgid "Remove"
+msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:231
 msgid "Restart"
@@ -380,7 +553,7 @@ msgstr "Перезапустить"
 msgid "Restarting ZeroTier service"
 msgstr "Перезапуск службы ZeroTier"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:248
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:349
 msgid "Role"
 msgstr "Роль"
 
@@ -388,13 +561,18 @@ msgstr "Роль"
 msgid "Running"
 msgstr "Запущено"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:319
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:357
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:495
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:717
+msgid "Save"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1186
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1224
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:149
 msgid "See documentation"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:190
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:291
 msgid "Sent"
 msgstr "Отправлено"
 
@@ -402,12 +580,16 @@ msgstr "Отправлено"
 msgid "Service Control"
 msgstr "Управление службой"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:33
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:70
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:123
 msgid "Service Status"
 msgstr "Состояние службы"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:123
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:724
+msgid "Set a local name for peer %s. Leave empty to remove the alias."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:224
 msgid "Show QR code"
 msgstr ""
 
@@ -419,7 +601,7 @@ msgstr "Запустить"
 msgid "Starting ZeroTier service"
 msgstr "Запуск службы ZeroTier"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:185
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:286
 msgid "Status"
 msgstr "Статус"
 
@@ -435,20 +617,47 @@ msgstr "Остановлено"
 msgid "Stopping ZeroTier service"
 msgstr "Остановка службы ZeroTier"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:184
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:285
 msgid "Type"
 msgstr "Тип"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:309
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1176
 msgid ""
 "UDP port used by the ZeroTier service. Default is 9993, set to 0 for a "
 "random port."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:46
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1160
+msgid "Unable to load topology data."
+msgstr "Не удалось загрузить данные топологии."
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:504
+msgid "Unable to remove device"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:85
 msgid "Unable to retrieve ZeroTier status"
 msgstr ""
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:707
+msgid "Unable to save alias"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:487
+msgid "Unable to save device"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:584
+msgid "Unavailable"
+msgstr "Недоступно"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:531
+msgid "Unjoined network"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:735
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:771
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:874
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:327
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:332
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:334
@@ -456,11 +665,23 @@ msgstr ""
 msgid "Unknown"
 msgstr "Неизвестно"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:92
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:394
+msgid "Unknown peer"
+msgstr "Неизвестный узел"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:540
+msgid "Unnamed device"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:736
+msgid "Unnamed network"
+msgstr "Сеть без имени"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:193
 msgid "Use your phone camera to join this ZeroTier network:"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:247
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:348
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:118
 msgid "Version"
 msgstr "Версия"
@@ -469,7 +690,7 @@ msgstr "Версия"
 msgid "ZeroTier"
 msgstr "ZeroTier"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:313
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1180
 msgid ""
 "ZeroTier identity secret for this node. Leave empty to generate one "
 "automatically on first start."
@@ -481,42 +702,55 @@ msgstr ""
 "ZeroTier — простая в использовании, кроссплатформенная виртуальная локальная "
 "сеть с открытым исходным кодом."
 
-msgid "%d joined networks and %d peers observed by this node."
-msgstr "Этот узел видит %d подключённых сетей и %d узлов."
-
-msgid "Joined networks"
-msgstr "Подключённые сети"
-
-msgid "Network status unavailable"
-msgstr "Состояние сети недоступно"
-
-msgid "Observed peers"
-msgstr "Обнаруженные узлы"
-
-msgid "Peer details unavailable"
-msgstr "Сведения об узле недоступны"
-
-msgid "Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network."
-msgstr "Связи с узлами показывают только наблюдения этого локального узла. Они не отражают всех участников и соединения в сети ZeroTier."
-
-msgid "This ZeroTier node"
-msgstr "Этот узел ZeroTier"
-
-msgid "Topology"
-msgstr "Топология"
-
-msgid "Unable to load topology data."
-msgstr "Не удалось загрузить данные топологии."
-
-msgid "Unknown peer"
-msgstr "Неизвестный узел"
-
-msgid "Unnamed network"
-msgstr "Сеть без имени"
-
-msgid "Unavailable"
-msgstr "Недоступно"
-
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1101
 msgid "ZeroTier network topology"
 msgstr "Топология сети ZeroTier"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:517
+msgid "ZeroTier node ID"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:412
+msgid "active path lost"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:412
+msgid "active path restored"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:410
+msgid "link changed from %s to %s"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:417
+msgid "no longer reported by the local peer list"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:406
+msgid "observed by this node"
+msgstr ""
+
+#~ msgid "%d joined networks and %d peers observed by this node."
+#~ msgstr "Этот узел видит %d подключённых сетей и %d узлов."
+
+#~ msgid "Network status unavailable"
+#~ msgstr "Состояние сети недоступно"
+
+#~ msgid "Observed peers"
+#~ msgstr "Обнаруженные узлы"
+
+#~ msgid "Peer details unavailable"
+#~ msgstr "Сведения об узле недоступны"
+
+#~ msgid ""
+#~ "Peer links show observations from this local node only. They do not "
+#~ "represent all members or connections in the ZeroTier network."
+#~ msgstr ""
+#~ "Связи с узлами показывают только наблюдения этого локального узла. Они не "
+#~ "отражают всех участников и соединения в сети ZeroTier."
+
+#~ msgid "This ZeroTier node"
+#~ msgstr "Этот узел ZeroTier"
+
+#~ msgid "Topology"
+#~ msgstr "Топология"
