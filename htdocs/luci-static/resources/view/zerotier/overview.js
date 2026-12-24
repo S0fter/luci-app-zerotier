@@ -85,6 +85,7 @@ const TOPOLOGY_LAYOUT = {
 	leafBadgeColor: '#2879b8',
 	svgMinWidth: 760,
 	pathFontSizeReduction: 2,
+	pathCharsReduction: 12,
 	peerIpLineHeightReduction: 2,
 	networkIfaceGap: 4
 };
@@ -796,7 +797,7 @@ return view.extend({
 						(_('Active') + (item.latency ? ' (' + item.latency + ' ms)' : '')) :
 						item.path_expired ? _('Expired') : _('Inactive'));
 					detailRows = [
-						{ lines: wrapText(pathText, Math.max(24, detailMaxChars - 6)), path: true },
+						{ lines: wrapText(pathText, Math.max(24, detailMaxChars - L.pathCharsReduction)), path: true },
 						{ lines: wrapText(statusText, detailMaxChars), active: true }
 					];
 				}
