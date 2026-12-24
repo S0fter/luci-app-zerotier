@@ -27,8 +27,8 @@ return baseclass.extend({
 	load() {
 		return Promise.all([
 			new zt.status().getServiceStatus(),
-			callGetDevices(),
-			callGetPeers()
+			callGetDevices().catch(function() { return { zerotier: { devices: [] } }; }),
+			callGetPeers().catch(function() { return { zerotier: { peers: [] } }; })
 		]).then(function(results) {
 			return {
 				status: results[0] || {},
