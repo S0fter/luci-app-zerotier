@@ -761,7 +761,7 @@ return view.extend({
 				const activeText = item.path_active ?
 					(_('Active') + (item.latency ? ' (' + item.latency + ' ms)' : '')) :
 					item.path_expired ? _('Expired') : _('Inactive');
-				detailRows = item.offline ? [] : [
+				detailRows = [
 					{ lines: wrapText(pathText, Math.max(24, detailMaxChars - 6)), path: true },
 					{ lines: wrapText(activeText, detailMaxChars), active: true }
 				];
