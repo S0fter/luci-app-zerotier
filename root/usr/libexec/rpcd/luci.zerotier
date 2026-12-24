@@ -666,7 +666,7 @@ get_devices()
 			*) continue ;;
 		esac
 		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
-		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
+		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
 		while IFS= read -r _idx; do
 			[ -n "$_idx" ] || continue
 			_name="$(uci -q get "$CONFIG.$_section.device_${_idx}_name" 2>/dev/null)"
@@ -727,7 +727,7 @@ set_device()
 		fi
 	done
 	case "$_ipv4" in *[!0-9.]*) [ -z "$_ipv4" ] || { json_error "Invalid IPv4 address"; return 1; } ;; esac
-	if [ -n "$_ipv4" ] && ! printf '%s\\n' "$_ipv4" | awk -F. '
+	if [ -n "$_ipv4" ] && ! printf '%s\n' "$_ipv4" | awk -F. '
 		NF != 4 { exit 1 }
 		{
 			for (i = 1; i <= 4; i++)
@@ -751,7 +751,7 @@ set_device()
 			uci -q set "$CONFIG.$_section=network" || { json_error "Unable to create network device section"; return 1; }
 			uci -q set "$CONFIG.$_section.id=$_network" || { json_error "Unable to set network ID"; return 1; }
 			break
-			_n=$((_n+1))
+
 		done
 	fi
 	[ -n "$_section" ] || { json_error "No free UCI network section"; return 1; }
@@ -767,7 +767,7 @@ set_device()
 		json_cleanup
 		return 0
 	fi
-	_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
+		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
 	while IFS= read -r _idx; do
 		[ -n "$_idx" ] || continue
 		[ "$_idx" = "$_index" ] && continue
