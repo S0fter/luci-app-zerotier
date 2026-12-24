@@ -743,8 +743,8 @@ return view.extend({
 			}) : null;
 			function getObservedAddress(family) {
 				const matcher = family === 4 ?
-					/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/ :
-					/^\s*([0-9a-fA-F:]+)\s*\[/;
+					/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})(?:\/[0-9]+)?\s*\[/ :
+					/^\s*([0-9a-fA-F:]+)(?:\/[0-9]+)?\s*\[/;
 				const entries = String(item.ip_address || '').split(',');
 				for (let i = 0; i < entries.length; i++) {
 					const match = entries[i].match(matcher);
@@ -942,7 +942,10 @@ return view.extend({
 			function renderAddressRow(entries, index) {
 				const y = addressStartY + index * card.ipLineHeight;
 				const available = entries.filter(function(entry) { return entry.ip; });
-				const primary = available.find(function(entry) { return entry.source === 'observed'; }) || available[0];
+				const primary = available.find(function(entry) {
+					const key = card.peerId + '|' + entry.ip;
+					return pingInFlight[key] || pingResults[key];
+				}) || available.find(function(entry) { return entry.source === 'observed'; }) || available[0];
 				const pingKey = primary ? card.peerId + '|' + primary.ip : '';
 				const previous = pingKey ? pingResults[pingKey] : null;
 				const inFlight = pingKey ? pingInFlight[pingKey] === true : false;
@@ -967,7 +970,7 @@ return view.extend({
 						'font-weight': entry.source === 'observed' ? 600 : 400,
 						'cursor': card.offline ? null : 'pointer'
 					}, (entryIndex ? ' / ' : '') + entry.ip);
-					if (!card.offline) {
+					if (!card.offline && entry.source === 'observed') {
 						text.appendChild(svgElement('title', {}, _('Click to ping this peer')));
 						text.addEventListener('mouseenter', function() {
 							cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
@@ -1025,7 +1028,7 @@ return view.extend({
 			}
 			renderAddressRow(card.knownIPv4s || [], 0);
 			renderAddressRow(card.knownIPv6s || [], 1);
-			let detailY = addressStartY + 2 * card.ipLineHeight;
+			let detailY = addressStartY + (isPeer ? 2 * card.ipLineHeight : 0);
 			(card.localAddresses || []).forEach(function(address) {
 				addText(group, titleX, detailY, [address], {
 					fill: 'var(--success-color-high, #299d55)',
