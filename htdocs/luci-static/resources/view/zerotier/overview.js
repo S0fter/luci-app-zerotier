@@ -551,7 +551,7 @@ return view.extend({
 				class: 'btn cbi-button cbi-button-add',
 				disabled: next > 999,
 				click: function() {
-					self.showDeviceEditor(networkId, { index: String(next).padStart(3, '0') });
+					self.showDeviceEditor(networkId, { index: ('00' + next).slice(-3) });
 				}
 			}, _('Add device'));
 			sections.push(E('div', { class: 'cbi-section' }, [
@@ -729,16 +729,18 @@ return view.extend({
 				(item.name || _('Unnamed network')) + ' {' + String(item.network_id || '') + '}';
 			const networkAddresses = isNetwork && item.ip_address ?
 				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
-			const knownIPv4s = isPeer ? (item.offline ? [item.ipv4 || ''] :
+			const knownIPv4Values = isPeer ? (item.offline ? [item.ipv4 || ''] :
 				(item.ip_address || '').split(',').map(function(entry) {
 					const match = entry.match(/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})\s*\[/);
 					return match ? match[1] : null;
 				}).filter(Boolean).slice(0, 1)) : [];
-			const knownIPv6s = isPeer ? (item.offline ? [item.ipv6 || ''] :
+			const knownIPv4s = isPeer ? (knownIPv4Values.length ? knownIPv4Values : ['']) : [];
+			const knownIPv6Values = isPeer ? (item.offline ? [item.ipv6 || ''] :
 				(item.ip_address || '').split(',').map(function(entry) {
 					const match = entry.match(/^\s*([0-9a-fA-F:]+)\s*\[/);
 					return match && match[1].indexOf(':') >= 0 ? match[1] : null;
 				}).filter(Boolean).slice(0, 1)) : [];
+			const knownIPv6s = isPeer ? (knownIPv6Values.length ? knownIPv6Values : ['']) : [];
 			const maxChars = density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact;
 			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
 			const detailMaxChars = density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact;
@@ -1030,7 +1032,7 @@ return view.extend({
 			});
 		});
 		const localTitleLines = wrapText(_('Me') + '   {' + nodeId + '}', L.localTitleMaxChars);
-		const localDetailRows = [ nodeState ? wrapText(nodeState, L.localDetailMaxChars) : [] ];
+		const localDetailRows = [];
 		const localHeight = Math.max(density === 'comfortable' ? L.localCardMinHeightComfortable : L.localCardMinHeightCompact,
 			L.cardBaseHeight + localTitleLines.length * titleLineHeight +
 			(localAddresses.length + localDetailRows.reduce(function(total, row) { return total + row.length; }, 0)) * detailLineHeight);
