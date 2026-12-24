@@ -799,7 +799,7 @@ return view.extend({
 			const ipLineHeight = Math.max(1, detailLineHeight - L.peerIpLineHeightReduction);
 			const height = Math.max(density === 'comfortable' ? L.cardMinHeightComfortable : L.cardMinHeightCompact,
 				L.cardBaseHeight + titleLines.length * titleLineHeight +
-				(knownIPv4s.length + knownIPv6s.length) * ipLineHeight +
+				(isPeer ? 2 * ipLineHeight : 0) +
 				networkAddresses.length * detailLineHeight + detailLineCount * detailLineHeight +
 				(isNetwork && networkAddresses.length && item.device_name ? L.networkIfaceGap : 0));
 			return {
@@ -952,52 +952,57 @@ return view.extend({
 						'text-anchor': 'middle'
 					}, marker));
 				}
-				available.forEach(function(entry, entryIndex) {
-					const text = svgElement('text', {
+				if (available.length) {
+					const addressText = svgElement('text', {
 						x: card.x + L.peerIpOffsetX,
 						y: y,
-						fill: entry.source === 'observed' ?
-							'var(--success-color-high, #299d55)' : 'var(--text-color-medium, #888)',
-						'font-size': detailFont - 1,
-						'font-weight': entry.source === 'observed' ? 600 : 400,
-						'cursor': card.offline ? null : 'pointer'
-					}, (entryIndex ? ' / ' : '') + entry.ip);
-					if (!card.offline && entry.source === 'observed') {
-						text.appendChild(svgElement('title', {}, _('Click to ping this peer')));
-						text.addEventListener('mouseenter', function() {
-							cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
-							cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
-						});
-						text.addEventListener('mouseleave', function() {
-							cardRect.setAttribute('stroke', stroke);
-							cardRect.setAttribute('stroke-width', String(L.cardStrokeWidth));
-						});
-						text.addEventListener('click', function(ev) {
-							ev.preventDefault();
-							ev.stopPropagation();
-							const key = card.peerId + '|' + entry.ip;
-							if (pingInFlight[key])
-								return;
-							pingInFlight[key] = true;
-							self.refreshTopology();
-							callPingPeer(card.peerId, entry.ip).then(function(res) {
-								const result = res?.zerotier || res || {};
-							if (result.error || result.result === 0)
-								throw new Error(result.error || _('Ping failed'));
-							pingResults[key] = {
-								received: Number(result.received) || 0,
-								avg: Number(result.avg_ms) || 0
-							};
-						}).catch(function(err) {
-							pingResults[key] = { received: 0, error: true, message: String(err.message || err) };
-						}).finally(function() {
-							delete pingInFlight[key];
-							self.refreshTopology();
-						});
-						});
-					}
-					group.appendChild(text);
-				});
+						'font-size': detailFont - 1
+					}, null);
+					available.forEach(function(entry, entryIndex) {
+						const span = svgElement('tspan', {
+							fill: entry.source === 'observed' ?
+								'var(--success-color-high, #299d55)' : 'var(--text-color-medium, #888)',
+							'font-weight': entry.source === 'observed' ? 600 : 400,
+						'cursor': !card.offline && entry.source === 'observed' ? 'pointer' : null
+						}, (entryIndex ? ' / ' : '') + entry.ip);
+						if (!card.offline && entry.source === 'observed') {
+							span.appendChild(svgElement('title', {}, _('Click to ping this peer')));
+							span.addEventListener('mouseenter', function() {
+								cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
+								cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
+							});
+							span.addEventListener('mouseleave', function() {
+								cardRect.setAttribute('stroke', stroke);
+								cardRect.setAttribute('stroke-width', String(L.cardStrokeWidth));
+							});
+							span.addEventListener('click', function(ev) {
+								ev.preventDefault();
+								ev.stopPropagation();
+								const key = card.peerId + '|' + entry.ip;
+								if (pingInFlight[key])
+									return;
+								pingInFlight[key] = true;
+								self.refreshTopology();
+								callPingPeer(card.peerId, entry.ip).then(function(res) {
+									const result = res?.zerotier || res || {};
+								if (result.error || result.result === 0)
+									throw new Error(result.error || _('Ping failed'));
+								pingResults[key] = {
+									received: Number(result.received) || 0,
+									avg: Number(result.avg_ms) || 0
+								};
+							}).catch(function(err) {
+								pingResults[key] = { received: 0, error: true, message: String(err.message || err) };
+							}).finally(function() {
+								delete pingInFlight[key];
+								self.refreshTopology();
+							});
+							});
+						}
+						addressText.appendChild(span);
+					});
+					group.appendChild(addressText);
+				}
 				if (!card.offline && primary) {
 					const stats = previous && previous.error ? '(' + _('Ping error') + ')' :
 						inFlight ? '(' + _('Pinging...') + ')' :
