@@ -612,8 +612,8 @@ return view.extend({
 			const isPeer = kind === 'peer';
 			const peerId = isPeer ? String(item.address || '') : '';
 			const title = isPeer ?
-				(item.alias || _('Unknown')) + ' {' + peerId + '}' :
-				(item.name || item.network_id || _('Unnamed network'));
+				(item.alias || _('Unknown')) + '  {' + peerId + '}' :
+				(item.name || _('Unnamed network')) + ' {' + String(item.network_id || '') + '}';
 			const networkAddresses = isNetwork && item.ip_address ?
 				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
 			const knownIPv4s = isPeer && item.ip_address ?
@@ -688,7 +688,7 @@ return view.extend({
 				'var(--text-color-medium, currentColor)';
 			const cardRect = svgElement('rect', {
 				x: card.x, y: card.y, width: card.width, height: card.height,
-				rx: isPeer ? L.peerCardRadius : L.squareCardRadius,
+				rx: isPeer ? L.peerCardRadius : (card.kind === 'network' ? 16 : L.squareCardRadius),
 				fill: 'var(--background-color-high, transparent)',
 				stroke: stroke, 'stroke-width': L.cardStrokeWidth
 			}, null);
@@ -750,6 +750,18 @@ return view.extend({
 			}
 
 			const addressStartY = card.y + L.cardTextTopOffset + card.titleLines.length * titleLineHeight;
+			if (isLocal) {
+				const onlineY = card.y + L.roleBadgeTop + L.roleBadgeHeight + 13;
+				group.appendChild(svgElement('rect', {
+					x: card.x + card.width - 48 - L.roleBadgeRight, y: onlineY - 10,
+					width: 48, height: 15, rx: 4, fill: L.networkBadgeColor
+				}, null));
+				group.appendChild(svgElement('text', {
+					x: card.x + card.width - 24 - L.roleBadgeRight, y: onlineY + 1,
+					'font-size': L.roleBadgeFont, 'font-weight': 700,
+					'fill': '#ffffff', 'text-anchor': 'middle'
+				}, 'ONLINE'));
+			}
 			(card.localAddresses || []).forEach(function(address, index) {
 				addText(group, titleX, addressStartY + index * detailLineHeight,
 					[address], {
@@ -845,18 +857,6 @@ return view.extend({
 			elements.push(group);
 		}
 
-		function addLink(x1, y1, x2, y2, state) {
-			elements.push(svgElement('line', {
-				x1: x1, y1: y1, x2: x2, y2: y2,
-				stroke: state === 'warn' ? 'var(--warn-color-high, currentColor)' :
-					state === false ? 'var(--error-color-high, currentColor)' :
-					'var(--border-color-medium, currentColor)',
-				'stroke-width': L.linkStrokeWidth,
-				'stroke-dasharray': state === null ? '5 5' : null,
-				'stroke-opacity': state === null ? 0.8 : 1
-			}, null));
-		}
-
 		const networkCards = networkList.map(function(item, index) {
 			return makeCard(item, 'network', index);
 		});
@@ -872,7 +872,7 @@ return view.extend({
 					localAddresses.push(hostAddress);
 			});
 		});
-		const localTitleLines = wrapText(_('Me'), L.localTitleMaxChars);
+		const localTitleLines = wrapText(_('Me') + '   {' + nodeId + '}', L.localTitleMaxChars);
 		const localDetailRows = [
 			wrapText(nodeId, L.localDetailMaxChars),
 			nodeState ? wrapText(nodeState, L.localDetailMaxChars) : []
@@ -901,9 +901,8 @@ return view.extend({
 		const networkBottom = stackCards(networkCards);
 		const peerBottom = stackCards(peerCards);
 		const sideBottom = Math.max(networkBottom, peerBottom, topY);
-		localCard.y = Math.max(topY, Math.round((sideBottom - localHeight) / 2));
+		localCard.y = topY;
 		const height = Math.max(sideBottom, localCard.y + localHeight) + L.svgBottomPadding;
-		const localCenterY = localCard.y + localCard.height / 2;
 
 		elements.push(svgElement('text', {
 			x: leftX, y: L.topOffset - L.columnHeaderOffsetY, fill: 'var(--text-color-high, currentColor)',
@@ -913,11 +912,6 @@ return view.extend({
 			x: rightX, y: L.topOffset - 19, fill: 'var(--text-color-high, currentColor)',
 			'font-size': titleFont, 'font-weight': 600
 		}, _('Known ZeroTier peers')));
-
-		networkCards.forEach(function(card) {
-			addLink(card.x + card.width, card.y + card.height / 2,
-				centerX, localCenterY, card.state);
-		});
 
 		networkCards.forEach(addCard);
 		addCard(localCard);
@@ -1127,7 +1121,7 @@ return view.extend({
 		const tabPeers = E('li', { 'class': 'cbi-tab-disabled', 'data-tab': 'peers' },
 			E('a', { href: '#' }, _('Peers Status')));
 		const tabTopology = E('li', { 'class': 'cbi-tab-disabled', 'data-tab': 'topology' },
-			E('a', { href: '#' }, _('Topology')));
+			E('a', { href: '#' }, _('Devices')));
 		const tabEvents = E('li', { 'class': 'cbi-tab-disabled', 'data-tab': 'events' },
 			E('a', { href: '#' }, _('Events')));
 
