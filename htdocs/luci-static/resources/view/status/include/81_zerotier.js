@@ -45,7 +45,7 @@ return baseclass.extend({
 			const peers = Array.isArray(data?.peers) ? data.peers : [];
 			const online = {};
 			peers.forEach(function(peer) {
-				if (peer.address)
+				if (peer.address && peer.path_active === true)
 					online[String(peer.address).toLowerCase()] = true;
 			});
 			const localId = String(st.node || '').match(/^[0-9a-f]{10}/i);

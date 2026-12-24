@@ -585,10 +585,9 @@ EOF
 
 peer_alias_get()
 {
-	local _node="$1" _section _indexes _idx _id _alias _sections
+	local _node="$1" _section _indexes _idx _id _alias _sections _fallback
 	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
-	_alias="$(uci -q get "$CONFIG.global.peer_alias_$_node" 2>/dev/null)"
-	[ -n "$_alias" ] && { printf '%s\n' "$_alias"; return 0; }
+	_fallback="$(uci -q get "$CONFIG.global.peer_alias_$_node" 2>/dev/null)"
 	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
 	while IFS= read -r _section; do
 		[ -n "$_section" ] || continue
@@ -608,6 +607,7 @@ EOF
 	done <<EOF
 $_sections
 EOF
+	[ -n "$_fallback" ] && printf '%s\n' "$_fallback"
 }
 
 peer_alias_set()
