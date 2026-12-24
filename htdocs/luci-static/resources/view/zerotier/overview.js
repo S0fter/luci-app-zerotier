@@ -959,7 +959,7 @@ return view.extend({
 						y: y,
 						'font-size': detailFont
 					}, null);
-					!card.offline && addressText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
+					if (!card.offline) addressText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
 					available.forEach(function(entry, entryIndex) {
 						const span = svgElement('tspan', {
 							fill: entry.source === 'observed' ?
