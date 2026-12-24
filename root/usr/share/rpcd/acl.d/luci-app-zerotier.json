@@ -9,6 +9,8 @@
 					"getInitStatus",
 					"getNetworks",
 					"getPeers",
+					"getDevices",
+					"setDevice",
 					"pingPeer",
 					"setPeerAlias"
 				]
@@ -22,6 +24,7 @@
 				"luci.zerotier": [
 					"setInitAction",
 					"setPeerAlias",
+					"setDevice",
 					"forceSaveKnownPeers"
 				]
 			},

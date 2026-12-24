@@ -644,6 +644,137 @@ peer_alias_set()
 	json_cleanup
 }
 
+
+device_network_section()
+{
+	local _network="$1"
+	uci -q show "$CONFIG" | sed -n "s/^$CONFIG\\.\\([^.=]*\\)\\.id='$_network'$/\\1/p" | head -n 1
+}
+
+get_devices()
+{
+	local _section _network _n _idx _name _id _ipv4 _ipv6
+	json_init
+	json_add_object "zerotier"
+	json_add_array "devices"
+	while IFS= read -r _section; do
+		[ -n "$_section" ] || continue
+		_network="$(uci -q get "$CONFIG.$_section.id" 2>/dev/null)"
+		case "$_network" in
+			????????????????) ;;
+			*) continue ;;
+		esac
+		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
+		_n=1
+		while [ "$_n" -le 999 ]; do
+			_idx="$(printf '%03d' "$_n")"
+			_name="$(uci -q get "$CONFIG.$_section.device_\${_idx}_name" 2>/dev/null)"
+			_id="$(uci -q get "$CONFIG.$_section.device_\${_idx}_id" 2>/dev/null)"
+			_ipv4="$(uci -q get "$CONFIG.$_section.device_\${_idx}_ipv4" 2>/dev/null)"
+			_ipv6="$(uci -q get "$CONFIG.$_section.device_\${_idx}_ipv6" 2>/dev/null)"
+			if [ -n "$_id" ] || [ -n "$_name" ] || [ -n "$_ipv4" ] || [ -n "$_ipv6" ]; then
+				json_add_object ""
+				json_add_string "network_id" "$_network"
+				json_add_string "index" "$_idx"
+				json_add_string "name" "$_name"
+				json_add_string "id" "$_id"
+				json_add_string "ipv4" "$_ipv4"
+				json_add_string "ipv6" "$_ipv6"
+				json_close_object
+			fi
+			_n=$((_n+1))
+		done
+	done <<EOF
+$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")
+EOF
+	json_close_array
+	json_close_object
+	json_dump
+	json_cleanup
+}
+
+set_device()
+{
+	local _network="$1" _index="$2" _name="$3" _id="$4" _ipv4="$5" _ipv6="$6"
+	local _section _other _n _idx _value _field
+	case "$_network" in
+		????????????????) ;;
+		*) json_error "Invalid network ID"; return 1 ;;
+	esac
+	case "$_network" in *[!0-9a-fA-F]*) json_error "Invalid network ID"; return 1 ;; esac
+	case "$_index" in
+		[0-9][0-9][0-9]) ;;
+		*) json_error "Device index must be three digits"; return 1 ;;
+	esac
+	[ "$_index" != "000" ] || { json_error "Invalid device index"; return 1; }
+	case "$_id" in
+		??????????) ;;
+		*) json_error "Device ID must contain 10 hexadecimal characters"; return 1 ;;
+	esac
+	case "$_id" in *[!0-9a-fA-F]*) json_error "Invalid device ID"; return 1 ;; esac
+	for _field in "$_name" "$_ipv4" "$_ipv6"; do
+		[ "$(printf '%s' "$_field" | wc -c)" -le 64 ] || { json_error "Device field is too long"; return 1; }
+		if printf '%s' "$_field" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+			json_error "Device fields must not contain control characters"
+			return 1
+		fi
+	done
+	case "$_ipv4" in *[!0-9.]*) [ -z "$_ipv4" ] || { json_error "Invalid IPv4 address"; return 1; } ;; esac
+	case "$_ipv6" in *[!0-9a-fA-F:]*) [ -z "$_ipv6" ] || { json_error "Invalid IPv6 address"; return 1; } ;; esac
+	_section="$(device_network_section "$_network")"
+	if [ -z "$_section" ]; then
+		_n=1
+		while [ "$_n" -le 999 ]; do
+			_idx="$(printf '%03d' "$_n")"
+			if ! uci -q get "$CONFIG.$_idx" >/dev/null 2>&1; then
+				_section="$_idx"
+				uci -q set "$CONFIG.$_section=network" || { json_error "Unable to create network device section"; return 1; }
+				uci -q set "$CONFIG.$_section.id=$_network" || { json_error "Unable to set network ID"; return 1; }
+				break
+			fi
+			_n=$((_n+1))
+		done
+	fi
+	[ -n "$_section" ] || { json_error "No free UCI network section"; return 1; }
+	_n=1
+	while [ "$_n" -le 999 ]; do
+		_idx="$(printf '%03d' "$_n")"
+		[ "$_idx" = "$_index" ] && { _n=$((_n+1)); continue; }
+		for _field in id ipv4 ipv6; do
+			case "$_field" in
+				id) _value="$_id" ;;
+				ipv4) _value="$_ipv4" ;;
+				ipv6) _value="$_ipv6" ;;
+			esac
+			[ -n "$_value" ] || continue
+			_other="$(uci -q get "$CONFIG.$_section.device_\${_idx}_$_field" 2>/dev/null)"
+			if [ "$_other" = "$_value" ]; then
+				json_error "Duplicate device $_field in this network"
+				return 1
+			fi
+		done
+		_n=$((_n+1))
+	done
+	for _field in name id ipv4 ipv6; do
+		case "$_field" in
+			name) _value="$_name" ;;
+			id) _value="$_id" ;;
+			ipv4) _value="$_ipv4" ;;
+			ipv6) _value="$_ipv6" ;;
+		esac
+		uci -q set "$CONFIG.$_section.device_\${_index}_$_field=$_value" || {
+			json_error "Unable to save device field"
+			return 1
+		}
+	done
+	uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
+	json_init
+	json_add_object "zerotier"
+	json_add_boolean "result" 1
+	json_dump
+	json_cleanup
+}
+
 known_peers_addresses()
 {
 	local _node="$1"
@@ -887,6 +1018,18 @@ case "$1" in
 		json_add_object "getPeers"
 		json_close_object
 
+		json_add_object "getDevices"
+		json_close_object
+
+		json_add_object "setDevice"
+		json_add_string "network" "network"
+		json_add_string "index" "index"
+		json_add_string "name" "name"
+		json_add_string "id" "id"
+		json_add_string "ipv4" "ipv4"
+		json_add_string "ipv6" "ipv6"
+		json_close_object
+
 		json_add_object "pingPeer"
 		json_add_string "node" "node"
 		json_add_string "ip" "ip"
@@ -924,6 +1067,16 @@ case "$1" in
 				;;
 			getPeers)
 				get_peers
+				;;
+			getDevices)
+				get_devices
+				;;
+			setDevice)
+				read -r input
+				json_load "$input"
+				json_get_vars network index name id ipv4 ipv6
+				json_cleanup
+				set_device "$network" "$index" "$name" "$id" "$ipv4" "$ipv6"
 				;;
 			forceSaveKnownPeers)
 				force_save_known_peers
