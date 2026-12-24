@@ -577,7 +577,6 @@ return view.extend({
 		const self = this;
 		const nodeText = String(nodeInfo || '');
 		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
-		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
 		const density = peerList.length <= L.comfortableMaxPeers ? 'comfortable' :
 			peerList.length <= L.balancedMaxPeers ? 'balanced' : 'compact';
 		const nodeWidth = density === 'comfortable' ? L.nodeWidthComfortable :
@@ -919,7 +918,7 @@ return view.extend({
 					fill: card.offline ? 'var(--text-color-medium, #888)' : 'var(--success-color-high, #299d55)',
 					'font-size': detailFont,
 					'font-weight': 600,
-					'cursor': 'pointer'
+					'cursor': card.offline ? null : 'pointer'
 				}, ip + (successful ? ' ✓' : ''));
 				const statsText = svgElement('text', {
 					x: card.x + card.width - L.pingStatsRightOffset,
@@ -933,7 +932,8 @@ return view.extend({
 					'(' + previous.received + '/' + PEER_PING_COUNT +
 					(previous.avg > 0 ? ' · ' + previous.avg + ' ms' : '') + ')' :
 					previous && previous.error ? '(' + _('Ping error') + ')' : '');
-				ipText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
+				if (!card.offline)
+					ipText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
 				if (!card.offline) {
 				ipText.addEventListener('mouseenter', function() {
 					cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');

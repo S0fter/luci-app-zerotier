@@ -653,7 +653,8 @@ device_network_section()
 
 get_devices()
 {
-	local _section _network _n _idx _name _id _ipv4 _ipv6
+	local _section _network _n _idx _name _id _ipv4 _ipv6 _sections _indexes
+	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
 	json_init
 	json_add_object "zerotier"
 	json_add_array "devices"
@@ -665,27 +666,27 @@ get_devices()
 			*) continue ;;
 		esac
 		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
-		_n=1
-		while [ "$_n" -le 999 ]; do
-			_idx="$(printf '%03d' "$_n")"
+		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
+		while IFS= read -r _idx; do
+			[ -n "$_idx" ] || continue
 			_name="$(uci -q get "$CONFIG.$_section.device_${_idx}_name" 2>/dev/null)"
 			_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null)"
 			_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
 			_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null)"
-			if [ -n "$_id" ] || [ -n "$_name" ] || [ -n "$_ipv4" ] || [ -n "$_ipv6" ]; then
-				json_add_object ""
-				json_add_string "network_id" "$_network"
-				json_add_string "index" "$_idx"
-				json_add_string "name" "$_name"
-				json_add_string "id" "$_id"
-				json_add_string "ipv4" "$_ipv4"
-				json_add_string "ipv6" "$_ipv6"
-				json_close_object
-			fi
-			_n=$((_n+1))
-		done
+			[ -n "$_id" ] || continue
+			json_add_object ""
+			json_add_string "network_id" "$_network"
+			json_add_string "index" "$_idx"
+			json_add_string "name" "$_name"
+			json_add_string "id" "$_id"
+			json_add_string "ipv4" "$_ipv4"
+			json_add_string "ipv6" "$_ipv6"
+			json_close_object
+		done <<EOF
+$_indexes
+EOF
 	done <<EOF
-$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")
+$_sections
 EOF
 	json_close_array
 	json_close_object
@@ -713,6 +714,8 @@ set_device()
 			*) json_error "Device ID must contain 10 hexadecimal characters"; return 1 ;;
 		esac
 		case "$_id" in *[!0-9a-fA-F]*) json_error "Invalid device ID"; return 1 ;; esac
+	_id="$(printf '%s' "$_id" | tr 'A-F' 'a-f')"
+	_ipv6="$(printf '%s' "$_ipv6" | tr 'A-F' 'a-f')"
 	else
 		[ -z "$_name$_ipv4$_ipv6" ] || { json_error "Device ID is required"; return 1; }
 	fi
@@ -724,13 +727,27 @@ set_device()
 		fi
 	done
 	case "$_ipv4" in *[!0-9.]*) [ -z "$_ipv4" ] || { json_error "Invalid IPv4 address"; return 1; } ;; esac
+	if [ -n "$_ipv4" ] && ! printf '%s\\n' "$_ipv4" | awk -F. '
+		NF != 4 { exit 1 }
+		{
+			for (i = 1; i <= 4; i++)
+				if ($i !~ /^[0-9]+$/ || length($i) > 3 || $i > 255)
+					exit 1
+		}
+	'; then
+		json_error "Invalid IPv4 address"
+		return 1
+	fi
 	case "$_ipv6" in *[!0-9a-fA-F:]*) [ -z "$_ipv6" ] || { json_error "Invalid IPv6 address"; return 1; } ;; esac
 	_section="$(device_network_section "$_network")"
 	if [ -z "$_section" ]; then
+		local _existing
+		_existing="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=.*/\\1/p")"
 		_n=1
 		while [ "$_n" -le 999 ]; do
 			_idx="$(printf '%03d' "$_n")"
-			if ! uci -q get "$CONFIG.$_idx" >/dev/null 2>&1; then
+			case " $_existing " in *" $_idx "*) _n=$((_n+1)); continue ;; esac
+			if :; then
 				_section="$_idx"
 				uci -q set "$CONFIG.$_section=network" || { json_error "Unable to create network device section"; return 1; }
 				uci -q set "$CONFIG.$_section.id=$_network" || { json_error "Unable to set network ID"; return 1; }
@@ -752,10 +769,10 @@ set_device()
 		json_cleanup
 		return 0
 	fi
-	_n=1
-	while [ "$_n" -le 999 ]; do
-		_idx="$(printf '%03d' "$_n")"
-		[ "$_idx" = "$_index" ] && { _n=$((_n+1)); continue; }
+	_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
+	while IFS= read -r _idx; do
+		[ -n "$_idx" ] || continue
+		[ "$_idx" = "$_index" ] && continue
 		for _field in id ipv4 ipv6; do
 			case "$_field" in
 				id) _value="$_id" ;;
@@ -769,8 +786,9 @@ set_device()
 				return 1
 			fi
 		done
-		_n=$((_n+1))
-	done
+	done <<EOF
+$_indexes
+EOF
 	for _field in name id ipv4 ipv6; do
 		case "$_field" in
 			name) _value="$_name" ;;
@@ -1090,6 +1108,12 @@ case "$1" in
 			setDevice)
 				read -r input
 				json_load "$input"
+				network=''
+				index=''
+				name=''
+				id=''
+				ipv4=''
+				ipv6=''
 				json_get_vars network index name id ipv4 ipv6
 				json_cleanup
 				set_device "$network" "$index" "$name" "$id" "$ipv4" "$ipv6"
