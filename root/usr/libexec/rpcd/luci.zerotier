@@ -857,6 +857,7 @@ known_peers_addresses()
 ping_peer()
 {
 	local _node="$1" _ip="$2" _known=0 _output _received _avg _file _ipv6=0
+	local _ip_lc _sections _section _indexes _idx _id _member_ipv4 _member_ipv6
 	case "$_node" in
 		??????????) ;;
 		*) json_error "Invalid peer address"; return 1 ;;
@@ -898,16 +899,40 @@ ping_peer()
 			break
 		fi
 	done
-	[ "$_known" = "1" ] || { json_error "Peer address is not in the local known-peer cache"; return 1; }
+	if [ "$_known" != "1" ]; then
+		_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
+		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
+		while IFS= read -r _section; do
+			[ -n "$_section" ] || continue
+			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
+			while IFS= read -r _idx; do
+				[ -n "$_idx" ] || continue
+				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
+				[ "$_id" = "$_node" ] || continue
+				_member_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
+				_member_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f')"
+				if [ "$_ip_lc" = "$_member_ipv4" ] || [ "$_ip_lc" = "$_member_ipv6" ]; then
+					_known=1
+					break
+				fi
+			done <<EOF
+$_indexes
+EOF
+			[ "$_known" = "1" ] && break
+		done <<EOF
+$_sections
+EOF
+	fi
+	[ "$_known" = "1" ] || { json_error "Peer address is not in the local known-peer cache or configured members"; return 1; }
 
 	if [ "$_ipv6" = "1" ]; then
 		if command -v ping6 >/dev/null 2>&1; then
-			_output="$(ping6 -c 8 -W 1 "$_ip" 2>&1)"
+			_output="$(ping6 -c 4 -W 1 "$_ip" 2>&1)"
 		else
-			_output="$(ping -6 -c 8 -W 1 "$_ip" 2>&1)"
+			_output="$(ping -6 -c 4 -W 1 "$_ip" 2>&1)"
 		fi
 	else
-		_output="$(ping -c 8 -W 1 "$_ip" 2>&1)"
+		_output="$(ping -c 4 -W 1 "$_ip" 2>&1)"
 	fi
 	_received="$(printf '%s\n' "$_output" | awk '
 		/packets transmitted/ {
@@ -942,7 +967,7 @@ ping_peer()
 		''|*[!0-9.]*) ;;
 		*) json_add_string "avg_ms" "$_avg" ;;
 	esac
-	[ "$_received" -eq 8 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
+	[ "$_received" -eq 4 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
 	json_close_object
 	json_dump
 	json_cleanup
