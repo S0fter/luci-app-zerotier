@@ -412,6 +412,52 @@ known_peers_decode_mac()
 		"$((0x$6 ^ 0x$_n6))"
 }
 
+collect_current_peers()
+{
+	local _state_dir="/var/lib/luci-app-zerotier" _current _tmp _pairs _peer_ids
+	local _network _device _entry _ip _mac _state _node _neigh_tmp
+	_current="$_state_dir/current-peers.tsv"
+	_tmp="$_current.$$"
+	mkdir -p "$_state_dir" || return 0
+	_peer_ids="$(known_peers_ids "$1" | tr '\n' ' ')"
+	_pairs="$(known_peers_network_pairs)"
+	: > "$_tmp"
+	if [ -n "$_peer_ids" ] && [ -n "$_pairs" ]; then
+		set -f
+		while IFS="$(printf '\t')" read -r _network _device; do
+			case "$_network" in
+				????????????????) ;;
+				*) continue ;;
+			esac
+			case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
+			case "$_device" in ""|*[!A-Za-z0-9_.-]*) continue ;; esac
+			[ -d "/sys/class/net/$_device" ] || continue
+			_neigh_tmp="$_tmp.neigh"
+			{ ip neigh show dev "$_device" 2>/dev/null; ip -6 neigh show dev "$_device" 2>/dev/null; } > "$_neigh_tmp"
+			while IFS= read -r _entry; do
+				set -- $_entry
+				[ "$#" -ge 2 ] || continue
+				_ip="$1"; _mac=""; _state=""
+				case "$_ip" in *[!0-9a-fA-F:.]*) continue ;; esac
+				while [ "$#" -gt 0 ]; do
+					if [ "$1" = "lladdr" ]; then shift; [ "$#" -gt 0 ] && _mac="$1"; else _state="$1"; fi
+					shift
+				done
+				[ -n "$_mac" ] && [ "$_state" != "FAILED" ] || continue
+				case "$_mac" in [0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]) ;; *) continue ;; esac
+				_node="$(known_peers_decode_mac "$_network" "$_mac")" || continue
+				case " $_peer_ids " in *" $_node "*) ;; *) continue ;; esac
+				printf '%s\t%s\t%s\t%s\t%s\n' "$_network" "$_node" "$_ip" "$_mac" "$_state" >> "$_tmp"
+			done < "$_neigh_tmp"
+			rm -f "$_neigh_tmp"
+		done <<EOF
+$_pairs
+EOF
+		set +f
+	fi
+	mv "$_tmp" "$_current"
+}
+
 peer_alias_get()
 {
 	local _node="$1" _section _indexes _idx _id _alias _sections _fallback
@@ -806,6 +852,8 @@ get_peers()
 	fi
 
 	local _dump
+	rm -f /etc/zerotier-luci/known-peers.tsv /etc/zerotier-known-peers.tsv
+	rmdir /etc/zerotier-luci 2>/dev/null
 	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)"
 	if [ $? -ne 0 -o -z "$_dump" ]; then
 		json_error "Failed to get ZeroTier peer list"
