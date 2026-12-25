@@ -845,12 +845,15 @@ known_peers_addresses()
 		$2 == node {
 			state = (current[$1 SUBSEP $2 SUBSEP $3] ? "observed" : "previously seen")
 			item = $3 " [" $1 "] (" state ")"
-			if (out != "")
-				out = out ", "
-			out = out item
+			if ($3 in seen)
+			next
+		seen[$3] = 1
+		if (out != "")
+			out = out ", "
+		out = out item
 		}
 		END { print out }
-	' /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv 2>/dev/null
+	' /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv /etc/zerotier-luci/known-peers.tsv 2>/dev/null
 }
 
 
@@ -904,7 +907,7 @@ ping_peer()
 		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
 		while IFS= read -r _section; do
 			[ -n "$_section" ] || continue
-			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
+			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
 			while IFS= read -r _idx; do
 				[ -n "$_idx" ] || continue
 				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
