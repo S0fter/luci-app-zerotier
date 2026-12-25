@@ -84,10 +84,11 @@ jobs:
           if [ "$EVENT_NAME" = "push" ]; then
             SELECTED="last"
             MODE="normal"
-          elif [ "$EVENT_NAME" = "pull_request" ] || [ "$GITHUB_REF" != "refs/heads/master" ]; then
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
             SELECTED="last"
             MODE="fast"
           else
+            # workflow_dispatch honors the selected mode on any branch.
             SELECTED="$INPUT_OPENWRT_VERSION"
             MODE="$INPUT_MODE"
           fi
@@ -247,7 +248,7 @@ jobs:
           fi
 
           effective_release="r${custom_release}"
-          if [ "$EVENT_NAME" = "pull_request" ]; then
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
             effective_release="${effective_release}.${pr_release}"
           fi
 
