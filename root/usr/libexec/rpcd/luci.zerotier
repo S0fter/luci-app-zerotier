@@ -709,7 +709,7 @@ EOF
 	json_cleanup
 }
 
-known_peers_addresses()
+neighbor_cache_addresses()
 {
 	local _node="$1"
 	awk -F '\t' -v node="$_node" '
@@ -934,7 +934,7 @@ get_peers()
 		alias="$(peer_alias_get "$address")"
 		json_add_string "alias" "$alias"
 		local _known_address
-		_known_address="$(known_peers_addresses "$address")"
+		_known_address="$(neighbor_cache_addresses "$address")"
 		json_add_string "ip_address" "$_known_address"
 		json_close_object
 
