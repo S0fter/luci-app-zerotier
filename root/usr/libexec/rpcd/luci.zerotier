@@ -793,7 +793,7 @@ EOF
 $_sections
 EOF
 	fi
-	[ "$_known" = "1" ] || { json_error "Peer address is not in the local known-peer cache or configured members"; return 1; }
+	[ "$_known" = "1" ] || { json_error "Peer address is not in the current neighbor cache or configured members"; return 1; }
 
 	if [ "$_ipv6" = "1" ]; then
 		if command -v ping6 >/dev/null 2>&1; then
