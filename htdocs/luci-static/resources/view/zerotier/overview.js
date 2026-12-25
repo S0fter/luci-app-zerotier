@@ -51,7 +51,7 @@ const TOPOLOGY_LAYOUT = {
 	detailCharsCompact: 42,
 	columnGap: 56,
 	outerGap: 24,
-	topOffset: 42,
+	topOffset: 24,
 	rowGap: 12,
 	cardRadius: 8,
 	cardBaseHeight: 34,
@@ -70,6 +70,7 @@ const TOPOLOGY_LAYOUT = {
 	localTitleMaxChars: 34,
 	localDetailMaxChars: 42,
 	columnHeaderOffsetY: 19,
+	columnHeaderFontIncrease: 4,
 	svgBottomPadding: 28,
 	cardMinHeightComfortable: 68,
 	cardMinHeightCompact: 60,
@@ -756,6 +757,10 @@ return view.extend({
 			const member = isPeer ? deviceList.find(function(device) {
 				return String(device.id || '').toLowerCase() === peerId.toLowerCase();
 			}) : null;
+			function isLinkLocalIPv6(address) {
+				const host = String(address || '').replace(/\/[0-9]+$/, '').trim();
+				return /^fe[89ab][0-9a-f]:/i.test(host);
+			}
 			function getObservedAddress(family) {
 				const matcher = family === 4 ?
 					/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})(?:\/[0-9]+)?\s*\[/ :
@@ -763,18 +768,20 @@ return view.extend({
 				const entries = String(item.ip_address || '').split(',');
 				for (let i = 0; i < entries.length; i++) {
 					const match = entries[i].match(matcher);
-					if (match && (family === 4 || match[1].indexOf(':') >= 0))
+					if (match && (family === 4 || match[1].indexOf(':') >= 0) &&
+						!(family === 6 && isLinkLocalIPv6(match[1])))
 						return match[1];
 				}
 				return '';
 			}
 			function makeAddressRows(family, configured) {
 				const observed = item.offline ? '' : getObservedAddress(family);
+				const configuredAddress = family === 6 && isLinkLocalIPv6(configured) ? '' : configured;
 				const values = [];
 				if (observed)
 					values.push({ ip: observed, source: 'observed' });
-				if (configured && configured !== observed)
-					values.push({ ip: configured, source: 'uci' });
+				if (configuredAddress && configuredAddress !== observed)
+					values.push({ ip: configuredAddress, source: 'uci' });
 				return values.length ? values : [{ ip: '', source: 'uci' }];
 			}
 			const knownIPv4s = isPeer ? makeAddressRows(4, member?.ipv4 || item.ipv4 || '') : [];
@@ -1172,11 +1179,11 @@ return view.extend({
 			click: function() { self.showDevicesManager(networkList, deviceList); }
 		}, _('Manage configured devices'));
 		const columnHeaders = E('div', {
-			style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:' + (L.columnGap / width * 100) + '%;padding:0 ' + (L.outerGap / width * 100) + '%;width:100%;box-sizing:border-box;align-items:center;margin-bottom:0.4em'
+			style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:' + (L.columnGap / width * 100) + '%;padding:0 ' + (L.outerGap / width * 100) + '%;width:100%;box-sizing:border-box;align-items:center;margin-bottom:0.1em'
 		}, [
-			E('div', { style: 'text-align:center;font-size:' + (titleFont + 2) + 'px;font-weight:600' }, _('Joined networks')),
+			E('div', { style: 'text-align:center;font-size:' + (titleFont + L.columnHeaderFontIncrease) + 'px;font-weight:600' }, _('Joined networks')),
 			manageButton,
-			E('div', { style: 'text-align:center;font-size:' + (titleFont + 2) + 'px;font-weight:600' }, _('Known peers'))
+			E('div', { style: 'text-align:center;font-size:' + (titleFont + L.columnHeaderFontIncrease) + 'px;font-weight:600' }, _('Known peers'))
 		]);
 		const topologyFrame = E('div', {
 			style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.65em 0;color:var(--text-color-high,inherit);background:var(--background-color-high,transparent)'
