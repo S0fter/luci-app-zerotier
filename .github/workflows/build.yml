@@ -84,7 +84,7 @@ jobs:
           if [ "$EVENT_NAME" = "push" ]; then
             SELECTED="last"
             MODE="normal"
-          elif [ "$EVENT_NAME" = "pull_request" ]; then
+          elif [ "$EVENT_NAME" = "pull_request" ] || [ "$GITHUB_REF" != "refs/heads/master" ]; then
             SELECTED="last"
             MODE="fast"
           else
