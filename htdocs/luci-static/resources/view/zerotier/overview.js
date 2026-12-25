@@ -1152,13 +1152,13 @@ return view.extend({
 			viewBox: '0 0 ' + width + ' ' + height,
 			role: 'img',
 			'aria-label': _('ZeroTier network topology'),
-			style: 'display:block;width:100%;min-width:' + L.svgMinWidth + 'px;height:auto;color:var(--text-color-high,currentColor)'
+			style: 'display:block;width:100%;height:auto;color:var(--text-color-high,currentColor)'
 		}, null);
 		elements.forEach(function(el) {
 			svg.appendChild(el);
 		});
 
-		const summary = E('div', { class: 'cbi-map-descr' },
+		const summary = E('div', { class: 'cbi-map-descr', style: 'margin-top:1em;margin-bottom:0.65em' },
 			_('%d joined networks, %d peers observed, and %d configured devices offline.').format(networkList.length, peerList.length, offlineCards.length));
 		const note = E('div', { class: 'cbi-map-descr' }, [
 			_('Known ZeroTier peers are shown separately from joined networks. They are local VL1 observations, not confirmed network members.'),
@@ -1171,7 +1171,7 @@ return view.extend({
 			click: function() { self.showDevicesManager(networkList, deviceList); }
 		}, _('Manage configured devices'));
 		const columnHeaders = E('div', {
-			style: 'display:grid;grid-template-columns:repeat(3,' + nodeWidth + 'px);column-gap:' + L.columnGap + 'px;padding:0 ' + L.outerGap + 'px;min-width:' + width + 'px;box-sizing:border-box;align-items:center;margin-bottom:0.4em'
+			style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:' + (L.columnGap / width * 100) + '%;padding:0 ' + (L.outerGap / width * 100) + '%;width:100%;box-sizing:border-box;align-items:center;margin-bottom:0.4em'
 		}, [
 			E('div', { style: 'text-align:center;font-size:' + (titleFont + 2) + 'px;font-weight:600' }, _('Joined networks')),
 			manageButton,
