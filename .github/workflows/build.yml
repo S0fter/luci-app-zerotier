@@ -286,7 +286,7 @@ jobs:
           FEED_DIR: ${{ github.workspace }}/feed
           NO_SHFMT_CHECK: 1
           NO_REFRESH_CHECK: 1
-          DISABLE_LUCI_JSMIN: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+          DISABLE_LUCI_JSMIN: ${{ (github.event_name == 'pull_request' || github.ref != 'refs/heads/master') && '1' || '0' }}
 
       - name: Collect and rename packages
         run: |
