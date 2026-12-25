@@ -1017,6 +1017,7 @@ return view.extend({
 								self.redrawTopology();
 							});
 						});
+						addressText.appendChild(span);
 					});
 					group.appendChild(addressText);
 				}
