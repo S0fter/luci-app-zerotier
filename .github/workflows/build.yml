@@ -240,19 +240,25 @@ jobs:
           fi
 
           custom_release="$(sed -n 's/^S0FTER_RELEASE:=//p' Makefile)"
-          if [[ ! "$custom_release" =~ ^[0-9]+$ ]]; then
-            echo "::error::S0FTER_RELEASE must be a positive integer."
+          pr_release="$(sed -n 's/^S0FTER_PR_RELEASE:=//p' Makefile)"
+          if [[ ! "$custom_release" =~ ^[0-9]+$ ]] || [[ ! "$pr_release" =~ ^[0-9]+$ ]]; then
+            echo "::error::S0FTER_RELEASE and S0FTER_PR_RELEASE must be positive integers."
             exit 1
+          fi
+
+          effective_release="r${custom_release}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            effective_release="${effective_release}.${pr_release}"
           fi
 
           sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=$upstream_version/" Makefile
           sed -i "s/^UPSTREAM_PKG_RELEASE:=.*/UPSTREAM_PKG_RELEASE:=$upstream_release/" Makefile
-          sed -i "s|^PKG_RELEASE:=.*|PKG_RELEASE:=${upstream_release}.s0fter-r${custom_release}|" Makefile
+          sed -i "s|^PKG_RELEASE:=.*|PKG_RELEASE:=${upstream_release}.s0fter-${effective_release}|" Makefile
 
           echo "Upstream version: $upstream_version"
           echo "Upstream release: $upstream_release"
-          echo "S0fter release: $custom_release"
-          echo "Effective package release: ${upstream_release}.s0fter-r${custom_release}"
+          echo "S0fter release: $effective_release"
+          echo "Effective package release: ${upstream_release}.s0fter-${effective_release}"
 
       - name: Set up LuCI feed structure
         run: |
