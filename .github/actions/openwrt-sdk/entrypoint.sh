@@ -65,6 +65,10 @@ group "feeds update -a"
 ./scripts/feeds update -a
 endgroup
 
+if [ "${DISABLE_LUCI_JSMIN:-0}" = "1" ]; then
+	echo "# CONFIG_LUCI_JSMIN is not set" >> .config
+fi
+
 group "make defconfig"
 make defconfig
 endgroup
