@@ -435,6 +435,7 @@ collect_current_peers()
 			_neigh_tmp="$_tmp.neigh"
 			{ ip neigh show dev "$_device" 2>/dev/null; ip -6 neigh show dev "$_device" 2>/dev/null; } > "$_neigh_tmp"
 			while IFS= read -r _entry; do
+				# shellcheck disable=SC2086
 				set -- $_entry
 				[ "$#" -ge 2 ] || continue
 				_ip="$1"; _mac=""; _state=""
