@@ -9,16 +9,28 @@
 					"getInitStatus",
 					"getNetworks",
 					"getPeers",
-					"pingPeer"
+					"getDevices",
+					"setDevice",
+					"pingPeer",
+					"setPeerAlias"
 				]
 			},
-			"uci": [ "zerotier" ]
+			"uci": [
+				"zerotier"
+			]
 		},
 		"write": {
 			"ubus": {
-				"luci.zerotier": [ "setInitAction" ]
+				"luci.zerotier": [
+					"setInitAction",
+					"setPeerAlias",
+					"setDevice",
+					"forceSaveKnownPeers"
+				]
 			},
-			"uci": [ "zerotier" ]
+			"uci": [
+				"zerotier"
+			]
 		}
 	}
 }

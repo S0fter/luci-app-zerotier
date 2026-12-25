@@ -7,6 +7,8 @@ on:
       - '**/*.sh'
       - 'root/usr/libexec/rpcd/**'
       - 'root/etc/uci-defaults/**'
+      - '.github/workflows/**'
+      - '.github/actions/**'
 
   pull_request:
     branches: [ "master" ]
@@ -33,8 +35,8 @@ jobs:
       - name: Install ShellCheck
         env:
           # CI Variables, example: CI_SHELLCHECK_VERSION=v0.11.0 and CI_SHELLCHECK_SHA256 =8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
-          SHELLCHECK_VERSION: ${{ vars.CI_SHELLCHECK_VERSION }}
-          SHELLCHECK_SHA256: ${{ vars.CI_SHELLCHECK_SHA256 }}
+          SHELLCHECK_VERSION: ${{ vars.CI_SHELLCHECK_VERSION || 'v0.11.0' }}
+          SHELLCHECK_SHA256: ${{ vars.CI_SHELLCHECK_SHA256 || '8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198' }}
         run: |
           set -euo pipefail
 
@@ -88,7 +90,8 @@ jobs:
             git ls-files -z -- \
               ':(glob)**/*.sh' \
               ':(glob)root/usr/libexec/rpcd/**' \
-              ':(glob)root/etc/uci-defaults/**'
+              ':(glob)root/etc/uci-defaults/**' \
+              ':(exclude).github/actions/openwrt-sdk/entrypoint.sh'
           )
 
           if [ "${#SH_FILES[@]}" -eq 0 ]; then
@@ -103,7 +106,13 @@ jobs:
 
           REPORT="${RUNNER_TEMP}/shellcheck.txt"
           rc=0
+
           shellcheck --shell=busybox "${SH_FILES[@]}" > "$REPORT" 2>&1 || rc=$?
+
+          if [ -f .github/actions/openwrt-sdk/entrypoint.sh ]; then
+            shellcheck --shell=bash .github/actions/openwrt-sdk/entrypoint.sh >> "$REPORT" 2>&1 || rc=$?
+          fi
+
           cat "$REPORT" || true
           echo "rc=${rc}" >> "$GITHUB_OUTPUT"
           # keep report path for summary
@@ -134,7 +143,7 @@ jobs:
             if [ "${FILES:-0}" = "0" ]; then
               echo "_No shell scripts found._"
             else
-              echo "Checked **${FILES}** file(s) (\`busybox\` dialect)."
+              echo "Checked **${FILES}** BusyBox/POSIX script(s) and the vendored SDK entrypoint with the Bash dialect."
               if [ "${RC:-0}" != "0" ] && [ -n "${REPORT:-}" ] && [ -s "$REPORT" ]; then
                 echo
                 echo "<details>"

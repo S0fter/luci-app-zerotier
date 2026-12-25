@@ -8,6 +8,8 @@ on:
       - 'root/**'
       - 'Makefile'
       - 'po/**'
+      - '.github/workflows/**'
+      - '.github/actions/**'
 
   pull_request:
     branches: [ "master" ]
@@ -16,11 +18,12 @@ on:
       - 'root/**'
       - 'Makefile'
       - 'po/**'
+      - '.github/workflows/**'
 
   workflow_dispatch:
     inputs:
       mode:
-        description: "Select build mode: normal or fast (skip functional package build dependency)"
+        description: "normal builds IPK; fast runs checks without the SDK build"
         required: true
         default: fast
         type: choice
@@ -78,7 +81,10 @@ jobs:
             fi
           done
 
-          if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "pull_request" ]; then
+          if [ "$EVENT_NAME" = "push" ]; then
+            SELECTED="last"
+            MODE="normal"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
             SELECTED="last"
             MODE="fast"
           else
@@ -117,8 +123,24 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           echo "mode=$MODE matrix=$MATRIX"
 
+  fast-summary:
+    name: Fast checks only
+    if: needs.prepare.outputs.mode == 'fast'
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain skipped SDK build
+        run: |
+          {
+            echo "## Fast mode"
+            echo
+            echo "SDK compilation was intentionally skipped. ESLint, ShellCheck, i18n and CodeQL run in their own workflows."
+            echo "Run this workflow manually with mode=normal to build and upload IPK artifacts."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build ${{ matrix.version }} (${{ matrix.sdk }})
+    if: needs.prepare.outputs.mode == 'normal'
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -183,7 +205,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Generate feed repository token
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         id: feed-token
         uses: actions/create-github-app-token@v1
         with:
@@ -193,7 +215,7 @@ jobs:
           repositories: openwrt-packages
 
       - name: Checkout central OPKG feed
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: actions/checkout@v4
         with:
           repository: S0fter/openwrt-packages
@@ -255,7 +277,7 @@ jobs:
           echo "Using ARCH=${MATRIX_TARGET}-${MATRIX_SDK}"
 
       - name: Build with OpenWrt SDK
-        uses: openwrt/gh-action-sdk@7fc2640243284ecc44f4a9c3f749a61746ee02cb # v11
+        uses: ./.github/actions/openwrt-sdk
         env:
           ARCH: ${{ env.ARCH }}
           FEEDNAME: local
@@ -264,6 +286,7 @@ jobs:
           FEED_DIR: ${{ github.workspace }}/feed
           NO_SHFMT_CHECK: 1
           NO_REFRESH_CHECK: 1
+          DISABLE_LUCI_JSMIN: ${{ (github.event_name == 'pull_request' || github.ref != 'refs/heads/master') && '1' || '0' }}
 
       - name: Collect and rename packages
         run: |
@@ -297,7 +320,7 @@ jobs:
           test -n "$(ls -A upload 2>/dev/null)"
 
       - name: Publish IPK packages to central feed
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           set -euo pipefail
           mkdir -p feedrepo/packages

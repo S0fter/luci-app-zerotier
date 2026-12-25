@@ -13,6 +13,84 @@
 'require tools.widgets as widgets';
 'require zerotier.status as zt';
 
+/* UI sizing and layout settings. Adjust these values only. */
+const PEER_ALIAS_MAX_LENGTH = 64;
+const PEER_PING_COUNT = 4;
+const TOPOLOGY_LAYOUT = {
+	svgNamespace: 'http://www.w3.org/2000/svg',
+	aliasEditorRows: 1,
+	aliasEditorMinHeight: '2.5em',
+	peerCardRadius: 8,
+	squareCardRadius: 3,
+	peerTitleLeftOffset: 30,
+	squareTitleLeftOffset: 16,
+	localBadgeColor: '#527da5',
+	networkBadgeColor: '#477d65',
+	pingStatsRightOffset: 12,
+	comfortableMaxPeers: 16,
+	balancedMaxPeers: 32,
+	nodeWidthComfortable: 300,
+	nodeWidthBalanced: 280,
+	nodeWidthCompact: 260,
+	titleFontComfortable: 11,
+	titleFontBalanced: 10,
+	titleFontCompact: 9,
+	detailFontComfortable: 13,
+	detailFontBalanced: 12,
+	detailFontCompact: 11,
+	titleLineHeightComfortable: 14,
+	titleLineHeightBalanced: 13,
+	titleLineHeightCompact: 12,
+	detailLineHeightComfortable: 16,
+	detailLineHeightBalanced: 15,
+	detailLineHeightCompact: 14,
+	titleCharsComfortable: 36,
+	titleCharsCompact: 34,
+	peerTitleCharsWithRole: 25,
+	detailCharsComfortable: 46,
+	detailCharsCompact: 42,
+	columnGap: 56,
+	outerGap: 24,
+	topOffset: 24,
+	rowGap: 12,
+	cardRadius: 8,
+	cardBaseHeight: 34,
+	cardTextTopOffset: 29,
+	titleLeftOffset: 30,
+	titleTopOffset: 22,
+	detailLeftOffset: 16,
+	dotOffsetX: 17,
+	dotOffsetY: 18,
+	dotRadius: 5,
+	cardStrokeWidth: 1.5,
+	linkStrokeWidth: 2,
+	peerIpOffsetX: 30,
+	roleBadgeTextBaselineOffset: 4,
+	cardHoverStrokeWidth: 2.5,
+	localTitleMaxChars: 34,
+	localDetailMaxChars: 42,
+	columnHeaderOffsetY: 19,
+	columnHeaderFontIncrease: 4,
+	svgBottomPadding: 28,
+	cardMinHeightComfortable: 68,
+	cardMinHeightCompact: 60,
+	localCardMinHeightComfortable: 78,
+	localCardMinHeightCompact: 66,
+	roleBadgeHeight: 16,
+	roleBadgeRight: 12,
+	roleBadgeTop: 8,
+	roleBadgeFont: 8,
+	planetBadgeWidth: 58,
+	leafBadgeWidth: 44,
+	planetBadgeColor: '#7256a8',
+	leafBadgeColor: '#2879b8',
+	svgMinWidth: 760,
+	pathFontSizeReduction: 2,
+	pathCharsReduction: 12,
+	peerIpLineHeightReduction: 2,
+	networkIfaceGap: 4
+};
+
 const callGetFeatures = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'getFeatures',
@@ -28,6 +106,33 @@ const callGetNetworks = rpc.declare({
 const callGetPeers = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'getPeers',
+	expect: { '': {} }
+});
+
+const callPingPeer = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'pingPeer',
+	params: [ 'node', 'ip' ],
+	expect: { '': {} }
+});
+
+const callSetPeerAlias = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'setPeerAlias',
+	params: [ 'node', 'alias' ],
+	expect: { '': {} }
+});
+
+const callGetDevices = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'getDevices',
+	expect: { '': {} }
+});
+
+const callSetDevice = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'setDevice',
+	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6' ],
 	expect: { '': {} }
 });
 
@@ -286,6 +391,38 @@ return view.extend({
 			const list = res.zerotier?.peers;
 			const data = Array.isArray(list) ? list : [];
 			this._lastPeers = data;
+			const previous = this._peerSnapshot;
+			const current = {};
+			const events = this._peerEvents || (this._peerEvents = []);
+			function addPeerEvent(peer, message) {
+				const name = peer.alias || peer.address || _('Unknown peer');
+				events.unshift({ time: new Date().toLocaleTimeString(), text: name + ': ' + message });
+				if (events.length > 20)
+					events.length = 20;
+			}
+			data.forEach(function(peer) {
+				const id = peer.address;
+				current[id] = { address: id, link: peer.link, path_active: peer.path_active === true, alias: peer.alias || '' };
+				if (!previous)
+					return;
+				const old = previous[id];
+				if (!old) {
+					addPeerEvent(peer, _('observed by this node'));
+					return;
+				}
+				if (old.link !== peer.link && peer.link)
+					addPeerEvent(peer, _('link changed from %s to %s').format(old.link, peer.link));
+				if (old.path_active !== (peer.path_active === true))
+					addPeerEvent(peer, peer.path_active ? _('active path restored') : _('active path lost'));
+			});
+			if (previous) {
+				Object.keys(previous).forEach(function(id) {
+					if (!current[id])
+						addPeerEvent(previous[id], _('no longer reported by the local peer list'));
+				});
+			}
+			this._peerSnapshot = current;
+			this.refreshEvents();
 			if (container.offsetParent !== null) {
 				const content = this.renderPeers(data);
 				container.replaceChildren(content);
@@ -298,31 +435,189 @@ return view.extend({
 		}, this));
 	},
 
-	renderTopology(networks, peers, nodeInfo) {
-		const SVG_NS = 'http://www.w3.org/2000/svg';
+
+	renderEvents() {
+		const events = this._peerEvents || [];
+		const rows = events.map(function(event) {
+			return E('tr', { class: 'tr' }, [
+				E('td', { class: 'td left', style: 'white-space:nowrap;width:7em' }, event.time),
+				E('td', { class: 'td left' }, event.text)
+			]);
+		});
+		const content = events.length ? E('table', { class: 'table' }, rows) :
+			E('div', { style: 'padding:0.75em' }, _('No peer changes observed yet.'));
+		return E('div', {}, [
+			E('h3', {}, _('Recent peer events (this session)')),
+			E('div', { class: 'cbi-map-descr' },
+				_('Peer link and path changes observed by this router during the current LuCI session.')),
+			E('div', {
+				'class': 'zt-events-scroll',
+				'style': 'max-height:420px;overflow-y:auto;border:1px solid var(--border-color-medium);border-radius:6px'
+			}, content),
+			E('div', { class: 'cbi-map-descr', style: 'opacity:0.75;margin-top:0.5em' },
+				_('A peer missing from the local list is not necessarily offline; the service reports recently active peers only. Events are kept in memory and reset when this page is reloaded.'))
+		]);
+	},
+
+	refreshEvents() {
+		const container = document.getElementById('zerotier-events');
+		if (!container || container.offsetParent === null)
+			return;
+		const oldScroll = container.querySelector('.zt-events-scroll');
+		const scrollTop = oldScroll ? oldScroll.scrollTop : 0;
+		container.replaceChildren(this.renderEvents());
+		const newScroll = container.querySelector('.zt-events-scroll');
+		if (newScroll)
+			newScroll.scrollTop = scrollTop;
+	},
+
+
+	showDeviceEditor(networkId, device) {
+		const self = this;
+		const current = device || {};
+		const index = current.index || '001';
+		const name = E('input', { type: 'text', class: 'cbi-input-text', value: current.name || '', maxlength: 64 });
+		const id = E('input', { type: 'text', class: 'cbi-input-text', value: current.id || '', maxlength: 10 });
+		const ipv4 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv4 || '', maxlength: 64 });
+		const ipv6 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv6 || '', maxlength: 64 });
+		const save = E('button', {
+			class: 'btn cbi-button cbi-button-positive',
+			click: function() {
+				save.disabled = true;
+				callSetDevice(networkId, index, name.value.trim(), id.value.trim(),
+					ipv4.value.trim(), ipv6.value.trim()).then(function(res) {
+					const result = res?.zerotier || res || {};
+					if (result.error || result.result === 0)
+						throw new Error(result.error || _('Unable to save device'));
+					ui.hideModal();
+					self.refreshTopology();
+				}).catch(function(err) {
+					save.disabled = false;
+					ui.addNotification(null, E('p', {}, _('Failed to save device: %s').format(err.message || err)), 'error');
+				});
+			}
+		}, _('Save'));
+		const actions = [ E('button', { class: 'btn cbi-button cbi-button-neutral', click: ui.hideModal }, _('Cancel')) ];
+		if (device) {
+			actions.push(E('button', {
+				class: 'btn cbi-button cbi-button-negative',
+				click: function() {
+					callSetDevice(networkId, index, '', '', '', '').then(function(res) {
+						const result = res?.zerotier || res || {};
+						if (result.error || result.result === 0)
+							throw new Error(result.error || _('Unable to remove device'));
+						ui.hideModal();
+						self.refreshTopology();
+					}).catch(function(err) {
+						ui.addNotification(null, E('p', {}, _('Failed to remove device: %s').format(err.message || err)), 'error');
+					});
+				}
+			}, _('Remove')));
+		}
+		actions.push(save);
+		ui.showModal(device ? _('Edit device') : _('Add device'), [
+			E('div', { class: 'cbi-section' }, [
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('Name')), E('div', { class: 'cbi-value-field' }, name) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('ZeroTier node ID')), E('div', { class: 'cbi-value-field' }, id) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv4 address')), E('div', { class: 'cbi-value-field' }, ipv4) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv6 address')), E('div', { class: 'cbi-value-field' }, ipv6) ])
+			]),
+			E('div', { class: 'right' }, actions)
+		]);
+	},
+
+	showDevicesManager(networks, devices) {
+		const self = this;
+		const sections = [];
+		const networkList = (networks || []).slice();
+		(devices || []).forEach(function(device) {
+			if (!networkList.some(function(network) { return network.network_id === device.network_id; }))
+				networkList.push({ network_id: device.network_id, name: _('Unjoined network') });
+		});
+		networkList.forEach(function(network) {
+			const networkId = network.network_id || '';
+			const records = (devices || []).filter(function(device) {
+				return device.network_id === networkId;
+			});
+			const rows = records.map(function(device, index) {
+				return E('div', {
+					style: 'display:flex;align-items:center;gap:1em;padding:0.65em 0;' +
+						(index < records.length - 1 ? 'border-bottom:1px solid var(--border-color-medium, currentColor);' : '')
+				}, [
+					E('div', {
+						style: 'flex:1;min-width:0;overflow-wrap:anywhere'
+				}, [
+						E('div', { style: 'font-weight:600' }, (device.name || _('Unnamed device')) + ' {' + device.id + '}'),
+						E('div', { style: 'font-size:0.9em;color:var(--text-color-medium,currentColor);margin-top:0.2em' },
+							[device.ipv4 || '', device.ipv6 ? ' / ' + device.ipv6 : ''])
+					]),
+					E('button', {
+						class: 'btn cbi-button cbi-button-action',
+						style: 'margin-left:auto;flex:0 0 auto',
+						click: function() { self.showDeviceEditor(networkId, device); }
+					}, _('Edit'))
+				]);
+			});
+			const used = {};
+			records.forEach(function(device) { used[device.index] = true; });
+			let next = 1;
+			while (next <= 999 && used[('00' + next).slice(-3)])
+				next++;
+			const add = E('button', {
+				class: 'btn cbi-button cbi-button-add',
+				disabled: next > 999,
+				click: function() {
+					self.showDeviceEditor(networkId, { index: ('00' + next).slice(-3) });
+				}
+			}, _('Add device'));
+			sections.push(E('div', {
+				class: 'cbi-section',
+				style: 'padding:0.25em 0 0.75em;margin-bottom:1em;border-bottom:1px solid var(--border-color-medium,currentColor)'
+			}, [
+				E('h4', {
+					style: 'font-size:1.08em;font-weight:600;padding:0.65em 0.8em;margin:0 0 0.35em;' +
+						'background:var(--background-color-medium,var(--background-color-high,transparent));' +
+						'border-radius:4px;border-inline-start:3px solid var(--border-color-high,var(--border-color-medium,currentColor))'
+				}, (network.name || _('Network')) + ' {' + networkId + '}'),
+				...(rows.length ? rows : [ E('div', { class: 'cbi-map-descr', style: 'padding:0.5em 0' }, _('No configured devices.')) ]),
+				E('div', { style: 'padding-top:0.65em' }, add)
+			]));
+		});
+		ui.showModal(_('Configured devices'), [
+			...(sections.length ? sections : [ E('p', {}, _('Join a network before adding devices.')) ]),
+			E('div', { class: 'right' }, E('button', { class: 'btn cbi-button cbi-button-neutral', click: ui.hideModal }, _('Close')))
+		]);
+	},
+
+	renderTopology(networks, peers, nodeInfo, devices) {
+		const L = TOPOLOGY_LAYOUT;
+		const SVG_NS = L.svgNamespace;
 		const networkList = Array.isArray(networks) ? networks : [];
-		const peerList = Array.isArray(peers) ? peers : [];
+		const peerList = Array.isArray(peers) ? peers.slice() : [];
+		const deviceList = Array.isArray(devices) ? devices : [];
+		const pingResults = this._pingResults || (this._pingResults = {});
+		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
+		const self = this;
 		const nodeText = String(nodeInfo || '');
 		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
-		const nodeState = nodeText.indexOf(' - ') >= 0 ? nodeText.split(' - ').slice(1).join(' - ') : '';
-		const density = peerList.length <= 16 ? 'comfortable' :
-			peerList.length <= 32 ? 'balanced' : 'compact';
-		const nodeWidth = density === 'comfortable' ? 300 :
-			density === 'balanced' ? 280 : 260;
-		const titleFont = density === 'comfortable' ? 11 :
-			density === 'balanced' ? 10 : 9;
-		const detailFont = density === 'comfortable' ? 13 :
-			density === 'balanced' ? 12 : 11;
-		const titleLineHeight = density === 'comfortable' ? 14 :
-			density === 'balanced' ? 13 : 12;
-		const detailLineHeight = density === 'comfortable' ? 16 :
-			density === 'balanced' ? 15 : 14;
-		const leftX = 24;
-		const centerX = leftX + nodeWidth + 56;
-		const rightX = centerX + nodeWidth + 56;
-		const width = rightX + nodeWidth + 24;
-		const topY = 42;
-		const rowGap = 12;
+		const density = peerList.length <= L.comfortableMaxPeers ? 'comfortable' :
+			peerList.length <= L.balancedMaxPeers ? 'balanced' : 'compact';
+		const nodeWidth = density === 'comfortable' ? L.nodeWidthComfortable :
+			density === 'balanced' ? L.nodeWidthBalanced : L.nodeWidthCompact;
+		const titleFont = density === 'comfortable' ? L.titleFontComfortable :
+			density === 'balanced' ? L.titleFontBalanced : L.titleFontCompact;
+		const detailFont = density === 'comfortable' ? L.detailFontComfortable :
+			density === 'balanced' ? L.detailFontBalanced : L.detailFontCompact;
+		const titleLineHeight = density === 'comfortable' ? L.titleLineHeightComfortable :
+			density === 'balanced' ? L.titleLineHeightBalanced : L.titleLineHeightCompact;
+		const detailLineHeight = density === 'comfortable' ? L.detailLineHeightComfortable :
+			density === 'balanced' ? L.detailLineHeightBalanced : L.detailLineHeightCompact;
+		const leftX = L.outerGap;
+		const centerX = leftX + nodeWidth + L.columnGap;
+		const rightX = centerX + nodeWidth + L.columnGap;
+		const width = rightX + nodeWidth + L.outerGap;
+		const topY = L.topOffset;
+		const rowGap = L.rowGap;
 		const elements = [];
 
 		function svgElement(name, attrs, content) {
@@ -390,106 +685,446 @@ return view.extend({
 				}, line));
 			});
 			group.appendChild(text);
+			return text;
+		}
+
+		function editPeerAlias(peerId, currentAlias) {
+			const input = E('div', {
+				'class': 'cbi-input-text',
+				'contenteditable': 'true',
+				'role': 'textbox',
+				'aria-label': _('Peer alias'),
+				'spellcheck': 'false',
+				'data-lpignore': 'true',
+				'data-1p-ignore': 'true',
+				'style': 'width:100%;min-height:' + TOPOLOGY_LAYOUT.aliasEditorMinHeight + ';padding:0.5em;white-space:pre-wrap;overflow-wrap:anywhere'
+			}, currentAlias || '');
+			let save;
+			input.addEventListener('keydown', function(ev) {
+				if (ev.key === 'Enter' && !ev.isComposing) {
+					ev.preventDefault();
+					if (save && !save.disabled)
+						save.click();
+				}
+			});
+			input.addEventListener('paste', function(ev) {
+				ev.preventDefault();
+				const clipboard = ev.clipboardData || window.clipboardData;
+				const text = clipboard ? clipboard.getData('text') : '';
+				document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '));
+			});
+			save = E('button', {
+				'class': 'btn cbi-button cbi-button-positive',
+				'type': 'button',
+				'click': function() {
+					const alias = (input.innerText || input.textContent).replace(/[\r\n]+/g, ' ').trim();
+					save.disabled = true;
+					callSetPeerAlias(peerId, alias).then(function(res) {
+						const result = res?.zerotier || res || {};
+						if (result.error || result.result === 0)
+							throw new Error(result.error || _('Unable to save alias'));
+						ui.hideModal();
+						self.refreshPeers().then(function() {
+							self.refreshTopology();
+						});
+					}).catch(function(err) {
+						save.disabled = false;
+						ui.addNotification(null, E('p', {}, _('Failed to save peer alias: %s').format(err.message || err)), 'error');
+					});
+				}
+			}, _('Save'));
+			const cancel = E('button', {
+				'class': 'btn cbi-button cbi-button-neutral',
+				'type': 'button',
+				'click': ui.hideModal
+			}, _('Cancel'));
+			ui.showModal(_('Peer alias'), [
+				E('p', {}, _('Set a local name for peer %s. Leave empty to remove the alias.').format(peerId)),
+				input,
+				E('div', { 'class': 'right', 'style': 'margin-top:1em' }, [ cancel, ' ', save ])
+			]);
 		}
 
 		function makeCard(item, kind, index) {
 			const isNetwork = kind === 'network';
-			const title = isNetwork ?
-				(item.name || item.network_id || _('Unnamed network')) :
-				(item.address || _('Unknown peer'));
-			const detail = isNetwork ?
-				[item.network_id, item.device_name, item.ip_address, item.status].filter(Boolean).join(' · ') :
-				[item.role, item.link, item.latency ? item.latency + ' ms' : null, item.path, item.ip_address ? (_('Known IPs: ') + item.ip_address) : null].filter(Boolean).join(' · ');
-			const titleLines = wrapText(title, density === 'comfortable' ? 36 : 34);
-			const detailLines = wrapText(detail || (isNetwork ?
-				_('Network status unavailable') : _('Peer details unavailable')),
-				density === 'comfortable' ? 46 : 42);
-			const height = Math.max(density === 'comfortable' ? 68 : 60,
-				34 + titleLines.length * titleLineHeight + detailLines.length * detailLineHeight);
+			const isPeer = kind === 'peer';
+			const peerId = isPeer ? String(item.address || '') : '';
+			const title = isPeer ?
+				(item.alias || _('Unknown')) + '  {' + peerId + '}' :
+				(item.name || _('Unnamed network')) + '  {' + String(item.network_id || '') + '}';
+			const networkAddresses = isNetwork && item.ip_address ?
+				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
+			const member = isPeer ? deviceList.find(function(device) {
+				return String(device.id || '').toLowerCase() === peerId.toLowerCase();
+			}) : null;
+			function isLinkLocalIPv6(address) {
+				const host = String(address || '').replace(/\/[0-9]+$/, '').trim();
+				return /^fe[89ab][0-9a-f]:/i.test(host);
+			}
+			function getObservedAddress(family) {
+				const matcher = family === 4 ?
+					/^\s*((?:[0-9]{1,3}\.){3}[0-9]{1,3})(?:\/[0-9]+)?\s*\[/ :
+					/^\s*([0-9a-fA-F:]+)(?:\/[0-9]+)?\s*\[/;
+				const entries = String(item.ip_address || '').split(',');
+				for (let i = 0; i < entries.length; i++) {
+					const match = entries[i].match(matcher);
+					if (match && (family === 4 || match[1].indexOf(':') >= 0) &&
+						!(family === 6 && isLinkLocalIPv6(match[1])))
+						return match[1];
+				}
+				return '';
+			}
+			function makeAddressRows(family, configured) {
+				const observed = item.offline ? '' : getObservedAddress(family);
+				const configuredAddress = family === 6 && isLinkLocalIPv6(configured) ? '' : configured;
+				const values = [];
+				if (observed)
+					values.push({ ip: observed, source: 'observed' });
+				if (configuredAddress && configuredAddress !== observed)
+					values.push({ ip: configuredAddress, source: 'uci' });
+				return values.length ? values : [{ ip: '', source: 'uci' }];
+			}
+			const knownIPv4s = isPeer ? makeAddressRows(4, member?.ipv4 || item.ipv4 || '') : [];
+			const knownIPv6s = isPeer ? makeAddressRows(6, member?.ipv6 || item.ipv6 || '') : [];
+			const maxChars = density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact;
+			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
+			const detailMaxChars = density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact;
+			let detailRows;
 			let state;
-
-			if (isNetwork)
-				state = item.status === 'OK' ? true : item.status ? false : null;
-			else
+			let role = '';
+			let status = '';
+			if (isPeer) {
+				role = String(item.role || '').toUpperCase();
+				if (item.offline) {
+					detailRows = [];
+				}
+				else {
+					const pathText = item.path ? _('Path') + ': ' + item.path : _('Path unavailable');
+					const statusText = _('Status') + ': ' + (item.path_active ?
+						(_('Active') + (item.latency ? ' (' + item.latency + ' ms)' : '')) :
+						item.path_expired ? _('Expired') : _('Inactive'));
+					detailRows = [
+						{ lines: wrapText(pathText, Math.max(24, detailMaxChars - L.pathCharsReduction)), path: true },
+						{ lines: wrapText(statusText, detailMaxChars), active: true }
+					];
+				}
 				state = item.link === 'DIRECT' ? true : item.link === 'RELAY' ? 'warn' : null;
-
+			}
+			else {
+				status = String(item.status || _('Unknown')).toUpperCase();
+				detailRows = [];
+				state = item.status === 'OK' ? true : item.status === 'ACCESS_DENIED' ? false : item.status ? 'warn' : null;
+			}
+			const detailLineCount = detailRows.reduce(function(total, row) {
+				return total + (Array.isArray(row) ? row.length : row.lines.length);
+			}, 0);
+			const ipLineHeight = Math.max(1, detailLineHeight - L.peerIpLineHeightReduction);
+			const height = Math.max(density === 'comfortable' ? L.cardMinHeightComfortable : L.cardMinHeightCompact,
+				L.cardBaseHeight + titleLines.length * titleLineHeight +
+				(isPeer ? 2 * ipLineHeight : 0) +
+				networkAddresses.length * detailLineHeight + detailLineCount * detailLineHeight +
+				(isNetwork && networkAddresses.length && item.device_name ? L.networkIfaceGap : 0));
 			return {
-				x: isNetwork ? leftX : rightX,
+				x: isNetwork ? leftX : item.offline ? centerX : rightX,
 				y: 0,
 				width: nodeWidth,
 				height: height,
 				titleLines: titleLines,
-				detailLines: detailLines,
+				detailRows: detailRows,
 				state: state,
+				version: isPeer ? String(item.version || '') : '',
+				knownIPv4s: knownIPv4s,
+				knownIPv6s: knownIPv6s,
+				ipLineHeight: ipLineHeight,
+				offline: item.offline === true,
+				localAddresses: networkAddresses,
+				peerId: isPeer ? peerId : null,
+				alias: isPeer ? (item.alias || '') : '',
+				role: role,
+				status: isNetwork ? status : '',
+				iface: isNetwork ? (item.device_name || '') : '',
+				kind: kind,
 				key: kind + '-' + index
 			};
 		}
 
 		function addCard(card) {
 			const group = svgElement('g', { 'data-node': card.key }, null);
+			const isPeer = card.kind === 'peer';
+			const isLocal = card.kind === 'local';
 			const warning = card.state === 'warn';
-			const stroke = warning ? 'var(--warn-color-high, currentColor)' :
+			const stroke = card.offline ? 'var(--border-color-medium, #999)' :
+				isLocal ? 'var(--primary-color-high, #527da5)' :
+				warning ? 'var(--warn-color-high, currentColor)' :
 				card.state === false ? 'var(--error-color-high, currentColor)' :
 				'var(--border-color-medium, currentColor)';
 			const dot = card.state === true ? 'var(--success-color-high, currentColor)' :
 				warning ? 'var(--warn-color-high, currentColor)' :
 				card.state === false ? 'var(--error-color-high, currentColor)' :
 				'var(--text-color-medium, currentColor)';
-
-			group.appendChild(svgElement('rect', {
-				x: card.x, y: card.y, width: card.width, height: card.height, rx: 8,
+			const cardRect = svgElement('rect', {
+				x: card.x, y: card.y, width: card.width, height: card.height,
+				rx: isPeer ? L.peerCardRadius : (card.kind === 'network' ? 16 : L.squareCardRadius),
 				fill: 'var(--background-color-high, transparent)',
-				stroke: stroke, 'stroke-width': 1.5
-			}, null));
-			group.appendChild(svgElement('circle', {
-				cx: card.x + 17, cy: card.y + 18, r: 5, fill: dot
-			}, null));
-			addText(group, card.x + 30, card.y + 22, card.titleLines, {
+				stroke: stroke, 'stroke-width': L.cardStrokeWidth,
+				'stroke-dasharray': card.offline ? '5 4' : null
+			}, null);
+			group.appendChild(cardRect);
+			if (isPeer) {
+				group.appendChild(svgElement('circle', {
+					cx: card.x + L.dotOffsetX, cy: card.y + L.dotOffsetY, r: L.dotRadius, fill: dot
+				}, null));
+			}
+			let badgeText = '';
+			let badgeColor = '';
+			let badgeWidth = 0;
+			if (card.offline) {
+				badgeText = 'OFFLINE';
+				badgeColor = 'var(--text-color-medium, #888)';
+				badgeWidth = 58;
+			}
+			else if (card.role === 'PLANET' || card.role === 'LEAF') {
+				badgeText = card.role;
+				badgeColor = card.role === 'PLANET' ? L.planetBadgeColor : L.leafBadgeColor;
+				badgeWidth = card.role === 'PLANET' ? L.planetBadgeWidth : L.leafBadgeWidth;
+			}
+			else if (isLocal) {
+				badgeText = 'LOCAL';
+				badgeColor = L.localBadgeColor;
+				badgeWidth = 48;
+			}
+			else if (card.kind === 'network') {
+				badgeText = card.status;
+				badgeColor = card.state === true ? L.networkBadgeColor :
+					card.state === false ? 'var(--error-color-high, #b44)' :
+					card.state === 'warn' ? 'var(--warn-color-high, #c58b22)' : 'var(--text-color-medium, #777)';
+				badgeWidth = Math.min(112, Math.max(38, badgeText.length * 5.5 + 14));
+			}
+			if (badgeText) {
+				const badgeX = card.x + card.width - badgeWidth - L.roleBadgeRight;
+				group.appendChild(svgElement('rect', {
+					x: badgeX, y: card.y + L.roleBadgeTop,
+					width: badgeWidth, height: L.roleBadgeHeight, rx: 4,
+					fill: badgeColor
+				}, null));
+				group.appendChild(svgElement('text', {
+					x: badgeX + badgeWidth / 2,
+					y: card.y + L.roleBadgeTop + L.roleBadgeHeight - L.roleBadgeTextBaselineOffset,
+					'font-size': L.roleBadgeFont,
+					'font-weight': 700,
+					'fill': '#ffffff',
+					'text-anchor': 'middle'
+				}, badgeText));
+			}
+			const titleX = card.x + (isPeer ? L.peerTitleLeftOffset : L.squareTitleLeftOffset);
+			const titleElement = addText(group, titleX, card.y + L.titleTopOffset, card.titleLines, {
 				fill: 'var(--text-color-high, currentColor)',
-				'font-size': titleFont, 'font-weight': 600
+				'font-size': titleFont, 'font-weight': card.peerId && (!card.alias || card.alias === _('Unknown')) ? 400 : 600,
+				'cursor': card.peerId ? 'pointer' : null
 			}, titleLineHeight);
-			addText(group, card.x + 16,
-				card.y + 29 + card.titleLines.length * titleLineHeight, card.detailLines, {
-				fill: 'var(--text-color-medium, currentColor)',
-				'font-size': detailFont
-			}, detailLineHeight);
-			elements.push(group);
-		}
+			if (card.peerId) {
+				titleElement.appendChild(svgElement('title', {}, _('Click to edit peer alias')));
+				titleElement.addEventListener('click', function(ev) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					editPeerAlias(card.peerId, card.alias);
+				});
+			}
 
-		function addLink(x1, y1, x2, y2, state) {
-			elements.push(svgElement('line', {
-				x1: x1, y1: y1, x2: x2, y2: y2,
-				stroke: state === 'warn' ? 'var(--warn-color-high, currentColor)' :
-					state === false ? 'var(--error-color-high, currentColor)' :
-					'var(--border-color-medium, currentColor)',
-				'stroke-width': 2,
-				'stroke-dasharray': state === null ? '5 5' : null,
-				'stroke-opacity': state === null ? 0.8 : 1
-			}, null));
+			const addressStartY = card.y + L.cardTextTopOffset + card.titleLines.length * titleLineHeight;
+			if (card.iface) {
+				group.appendChild(svgElement('text', {
+					x: card.x + L.squareTitleLeftOffset,
+					y: card.y + card.height - 9,
+					fill: 'var(--text-color-medium, currentColor)',
+					'font-size': detailFont - 1,
+					'text-anchor': 'start'
+				}, card.iface));
+			}
+			if (isLocal) {
+				const onlineY = card.y + L.roleBadgeTop + L.roleBadgeHeight + 13;
+				group.appendChild(svgElement('rect', {
+					x: card.x + card.width - 48 - L.roleBadgeRight, y: onlineY - 10,
+					width: 48, height: 15, rx: 4, fill: L.networkBadgeColor
+				}, null));
+				group.appendChild(svgElement('text', {
+					x: card.x + card.width - 24 - L.roleBadgeRight, y: onlineY + 1,
+					'font-size': L.roleBadgeFont, 'font-weight': 700,
+					'fill': '#ffffff', 'text-anchor': 'middle'
+				}, 'ONLINE'));
+			}
+
+			function renderAddressRow(entries, index) {
+				const y = addressStartY + index * card.ipLineHeight;
+				const available = entries.filter(function(entry) { return entry.ip; });
+				const primary = available.find(function(entry) {
+					const key = card.peerId + '|' + entry.ip;
+					return pingInFlight[key] || pingResults[key];
+				}) || available.find(function(entry) { return entry.source === 'observed'; }) || available[0];
+				const pingKey = primary ? card.peerId + '|' + primary.ip : '';
+				const previous = pingKey ? pingResults[pingKey] : null;
+				const inFlight = pingKey ? pingInFlight[pingKey] === true : false;
+				const marker = inFlight ? '…' : previous ? (previous.received > 0 ? '✓' : '×') : '';
+				if (marker) {
+					group.appendChild(svgElement('text', {
+						x: card.x + L.dotOffsetX,
+						y: y,
+						fill: inFlight ? 'var(--warn-color-high, #c58b22)' :
+							previous.received > 0 ? 'var(--success-color-high, #299d55)' : 'var(--error-color-high, #c44)',
+						'font-size': detailFont - 1,
+						'font-weight': 700,
+						'text-anchor': 'middle'
+					}, marker));
+				}
+				if (available.length) {
+					const addressText = svgElement('text', {
+						x: card.x + L.peerIpOffsetX,
+						y: y,
+						'font-size': detailFont
+					}, null);
+					addressText.appendChild(svgElement('title', {}, _('Click to ping this peer')));
+					available.forEach(function(entry, entryIndex) {
+						const entryKey = card.peerId + '|' + entry.ip;
+						const pingResult = pingResults[entryKey];
+						const pingOk = pingResult && pingResult.received > 0;
+						const span = svgElement('tspan', {
+							fill: entry.source === 'observed' || pingOk ?
+								'var(--success-color-high, #299d55)' : 'var(--text-color-medium, #888)',
+							'font-weight': entry.source === 'observed' || pingOk ? 600 : 400,
+							'cursor': 'pointer'
+						}, (entryIndex ? ' / ' : '') + entry.ip);
+						span.addEventListener('mouseenter', function() {
+							cardRect.setAttribute('stroke', 'var(--success-color-high, #299d55)');
+							cardRect.setAttribute('stroke-width', String(L.cardHoverStrokeWidth));
+						});
+						span.addEventListener('mouseleave', function() {
+							cardRect.setAttribute('stroke', stroke);
+							cardRect.setAttribute('stroke-width', String(L.cardStrokeWidth));
+						});
+						span.addEventListener('click', function(ev) {
+							ev.preventDefault();
+							ev.stopPropagation();
+							const key = card.peerId + '|' + entry.ip;
+							if (pingInFlight[key])
+								return;
+							pingInFlight[key] = true;
+							self.redrawTopology();
+							callPingPeer(card.peerId, entry.ip).then(function(res) {
+								const result = res?.zerotier || res || {};
+								if (result.error || result.result === 0)
+									throw new Error(result.error || _('Ping failed'));
+								pingResults[key] = {
+									received: Number(result.received) || 0,
+									avg: Number(result.avg_ms) || 0
+								};
+							}).catch(function(err) {
+								pingResults[key] = { received: 0, error: true, message: String(err.message || err) };
+							}).finally(function() {
+								delete pingInFlight[key];
+								self.redrawTopology();
+							});
+						});
+						addressText.appendChild(span);
+					});
+					group.appendChild(addressText);
+				}
+				if (primary) {
+					const stats = previous && previous.error ? '(' + _('Ping error') + ')' :
+						inFlight ? '(' + _('Pinging...') + ')' :
+						previous ? '(' + previous.received + '/' + PEER_PING_COUNT +
+							(previous.avg > 0 ? ' · ' + previous.avg + ' ms' : '') + ')' : '';
+					const statsText = svgElement('text', {
+						x: card.x + card.width - L.pingStatsRightOffset,
+						y: y,
+						fill: inFlight ? 'var(--warn-color-high, #c58b22)' :
+							previous && previous.error ? 'var(--error-color-high, #c44)' :
+							previous && previous.received < PEER_PING_COUNT ? 'var(--warn-color-high, #c58b22)' :
+							'var(--text-color-medium, currentColor)',
+						'font-size': detailFont - 2,
+						'text-anchor': 'end'
+					}, stats);
+					if (previous && previous.message)
+						statsText.appendChild(svgElement('title', {}, previous.message));
+					group.appendChild(statsText);
+				}
+			}
+			renderAddressRow(card.knownIPv4s || [], 0);
+			renderAddressRow(card.knownIPv6s || [], 1);
+			let detailY = addressStartY + (isPeer ? 2 * card.ipLineHeight : 0);
+			(card.localAddresses || []).forEach(function(address) {
+				addText(group, titleX, detailY, [address], {
+					fill: 'var(--success-color-high, #299d55)',
+					'font-size': detailFont,
+					'font-weight': 600
+				}, detailLineHeight);
+				detailY += detailLineHeight;
+			});
+			(card.detailRows || []).forEach(function(row) {
+				const lines = Array.isArray(row) ? row : row.lines;
+				const fontSize = !Array.isArray(row) && row.path ? detailFont - L.pathFontSizeReduction :
+					!Array.isArray(row) && row.active ? detailFont - 1 : detailFont;
+				addText(group, titleX, detailY, lines, {
+					fill: 'var(--text-color-medium, currentColor)',
+					'font-size': fontSize
+				}, detailLineHeight);
+				if (!Array.isArray(row) && row.active && card.version) {
+					group.appendChild(svgElement('text', {
+						x: card.x + card.width - L.pingStatsRightOffset,
+						y: detailY,
+						fill: 'var(--text-color-medium, currentColor)',
+						'font-size': detailFont - 2,
+						'text-anchor': 'end'
+					}, 'ZT: ' + card.version));
+				}
+				detailY += Math.max(1, lines.length) * detailLineHeight;
+			});
+			elements.push(group);
 		}
 
 		const networkCards = networkList.map(function(item, index) {
 			return makeCard(item, 'network', index);
 		});
+		const observedIds = {};
+		peerList.forEach(function(peer) { observedIds[String(peer.address || '').toLowerCase()] = true; });
+		const localId = String(nodeId || '').toLowerCase();
+		const offlineSeen = {};
+		const offlineDevices = deviceList.filter(function(device) {
+			const deviceId = String(device.id || '').toLowerCase();
+			if (!deviceId || deviceId === localId || observedIds[deviceId] || offlineSeen[deviceId])
+				return false;
+			offlineSeen[deviceId] = true;
+			return true;
+		}).map(function(device) {
+			
+			return { address: device.id, alias: device.name, ip_address: device.ipv4 || '',
+				ipv4: device.ipv4 || '', ipv6: device.ipv6 || '', offline: true };
+		});
 		const peerCards = peerList.map(function(item, index) {
 			return makeCard(item, 'peer', index);
 		});
+		const offlineCards = offlineDevices.map(function(item, index) {
+			return makeCard(item, 'peer', index + peerCards.length);
+		});
 
-		const localAddresses = networkList.map(function(item) {
-			return item.ip_address || '';
-		}).filter(Boolean).join(' · ');
-		const localIPv4 = (localAddresses.match(/(?:^|\s)([0-9]{1,3}(?:\.[0-9]{1,3}){3})(?=\s|$)/) || [])[1] || '';
-		const localTitle = localIPv4 ? _('This ZeroTier node') + ' · ' + localIPv4 : _('This ZeroTier node');
-		const localDetails = [nodeId, nodeState, localAddresses].filter(Boolean).join(' · ');
-		const localTitleLines = wrapText(localTitle, 34);
-		const localLines = wrapText(localDetails || _('Node details unavailable'), 42);
-		const localHeight = Math.max(density === 'comfortable' ? 78 : 66,
-			34 + localTitleLines.length * titleLineHeight + localLines.length * detailLineHeight);
+		const localAddresses = [];
+		networkList.forEach(function(item) {
+			String(item.ip_address || '').split(/[\s,]+/).forEach(function(address) {
+				const hostAddress = address.replace(/\/[0-9]+$/, '');
+				if (hostAddress && localAddresses.indexOf(hostAddress) < 0)
+					localAddresses.push(hostAddress);
+			});
+		});
+		const localTitleLines = wrapText(_('Me') + '  {' + nodeId + '}', L.localTitleMaxChars);
+		const localDetailRows = [];
+		const localHeight = Math.max(density === 'comfortable' ? L.localCardMinHeightComfortable : L.localCardMinHeightCompact,
+			L.cardBaseHeight + localTitleLines.length * titleLineHeight +
+			(localAddresses.length + localDetailRows.reduce(function(total, row) { return total + row.length; }, 0)) * detailLineHeight);
 		const localCard = {
 			x: centerX, y: 0, width: nodeWidth, height: localHeight,
 			titleLines: localTitleLines,
-			detailLines: localLines,
-			state: nodeInfo ? true : null,
+			detailRows: localDetailRows,
+			localAddresses: localAddresses,
+			kind: 'local',
 			key: 'local'
 		};
 
@@ -504,57 +1139,64 @@ return view.extend({
 
 		const networkBottom = stackCards(networkCards);
 		const peerBottom = stackCards(peerCards);
+		localCard.y = topY;
+		let offlineY = localCard.y + localCard.height + L.rowGap * 2;
+		offlineCards.forEach(function(card) {
+			card.y = offlineY;
+			offlineY += card.height + L.rowGap;
+		});
+		const offlineBottom = offlineCards.length ? offlineY - L.rowGap : 0;
 		const sideBottom = Math.max(networkBottom, peerBottom, topY);
-		localCard.y = Math.max(topY, Math.round((sideBottom - localHeight) / 2));
-		const height = Math.max(sideBottom, localCard.y + localHeight) + 28;
-		const localCenterY = localCard.y + localCard.height / 2;
+		const height = Math.max(sideBottom, localCard.y + localHeight, offlineBottom) + L.svgBottomPadding;
 
-		elements.push(svgElement('text', {
-			x: leftX, y: 23, fill: 'var(--text-color-high, currentColor)',
-			'font-size': titleFont, 'font-weight': 600
-		}, _('Joined networks')));
-		elements.push(svgElement('text', {
-			x: rightX, y: 23, fill: 'var(--text-color-high, currentColor)',
-			'font-size': titleFont, 'font-weight': 600
-		}, _('Observed peers')));
 
-		networkCards.forEach(function(card) {
-			addLink(card.x + card.width, card.y + card.height / 2,
-				centerX, localCenterY, card.state);
-		});
-		peerCards.forEach(function(card) {
-			addLink(centerX + nodeWidth, localCenterY,
-				card.x, card.y + card.height / 2, card.state);
-		});
 
 		networkCards.forEach(addCard);
 		addCard(localCard);
 		peerCards.forEach(addCard);
+		offlineCards.forEach(addCard);
 
 		const svg = svgElement('svg', {
 			viewBox: '0 0 ' + width + ' ' + height,
 			role: 'img',
 			'aria-label': _('ZeroTier network topology'),
-			style: 'display:block;width:100%;min-width:760px;height:auto;color:var(--text-color-high,currentColor)'
+			style: 'display:block;width:100%;height:auto;color:var(--text-color-high,currentColor)'
 		}, null);
 		elements.forEach(function(el) {
 			svg.appendChild(el);
 		});
 
-		const summary = E('div', { class: 'cbi-map-descr' },
-			_('%d joined networks and %d peers observed by this node.').format(networkList.length, peerList.length));
+		const summary = E('div', { class: 'cbi-map-descr', style: 'margin-top:1em;margin-bottom:0.65em' },
+			_('%d joined networks, %d peers observed, and %d configured devices offline.').format(networkList.length, peerList.length, offlineCards.length));
 		const note = E('div', { class: 'cbi-map-descr' }, [
-			_('Peer links show observations from this local node only. They do not represent all members or connections in the ZeroTier network.'),
+			_('Known ZeroTier peers are shown separately from joined networks. They are local VL1 observations, not confirmed network members.'),
 			' ',
-			_('Known IP addresses come from the local neighbor cache and do not indicate that a peer is online.')
+			_('Known observed IPv4 and IPv6 addresses are shown in green. Click an address to run 4 pings; the result shows replies and average latency. Click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
 		]);
-		return E('div', {}, [
-			summary,
-			E('div', {
-				style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.5em 0;color:var(--text-color-high,inherit);background:var(--background-color-high,transparent)'
-			}, svg),
-			note
+		const manageButton = E('button', {
+			class: 'btn cbi-button cbi-button-action',
+			style: 'justify-self:center;align-self:center',
+			click: function() { self.showDevicesManager(networkList, deviceList); }
+		}, _('Manage configured devices'));
+		const columnHeaders = E('div', {
+			style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:' + (L.columnGap / width * 100) + '%;padding:0 ' + (L.outerGap / width * 100) + '%;width:100%;box-sizing:border-box;align-items:center;margin-bottom:0.1em'
+		}, [
+			E('div', { style: 'text-align:center;font-size:' + (titleFont + L.columnHeaderFontIncrease) + 'px;font-weight:600' }, _('Joined networks')),
+			manageButton,
+			E('div', { style: 'text-align:center;font-size:' + (titleFont + L.columnHeaderFontIncrease) + 'px;font-weight:600' }, _('Known peers'))
 		]);
+		const topologyFrame = E('div', {
+			style: 'overflow-x:auto;border:1px solid var(--border-color-medium);border-radius:6px;padding:0.65em 0;color:var(--text-color-high,inherit);background:var(--background-color-high,transparent)'
+		}, [ columnHeaders, svg ]);
+		return E('div', {}, [ summary, topologyFrame, note ]);
+	},
+
+	redrawTopology() {
+		const container = document.getElementById('zerotier-topology');
+		if (container && this._topologyData) {
+			const data = this._topologyData;
+			container.replaceChildren(this.renderTopology(data.networks, data.peers, data.node, data.devices));
+		}
 	},
 
 	refreshTopology() {
@@ -572,13 +1214,16 @@ return view.extend({
 		return Promise.all([
 			callGetNetworks(),
 			peerPromise,
-			this._ztStatus.getServiceStatus()
+			this._ztStatus.getServiceStatus(),
+			callGetDevices()
 		]).then(L.bind(function(results) {
 			this._topologyErrLogged = false;
 			const networks = results[0]?.zerotier?.networks;
 			const peers = results[1]?.zerotier?.peers;
 			const node = results[2]?.node || '';
-			container.replaceChildren(this.renderTopology(networks, peers, node));
+			const devices = results[3]?.zerotier?.devices || [];
+			this._topologyData = { networks: networks, peers: peers, node: node, devices: devices };
+			container.replaceChildren(this.renderTopology(networks, peers, node, devices));
 		}, this)).catch(L.bind(function(err) {
 			if (!this._topologyErrLogged) {
 				this._topologyErrLogged = true;
@@ -734,13 +1379,16 @@ return view.extend({
 		const tabPeers = E('li', { 'class': 'cbi-tab-disabled', 'data-tab': 'peers' },
 			E('a', { href: '#' }, _('Peers Status')));
 		const tabTopology = E('li', { 'class': 'cbi-tab-disabled', 'data-tab': 'topology' },
-			E('a', { href: '#' }, _('Topology')));
+			E('a', { href: '#' }, _('Devices')));
+		const tabEvents = E('li', { 'class': 'cbi-tab-disabled', 'data-tab': 'events' },
+			E('a', { href: '#' }, _('Events')));
 
 		const tabMenu = E('ul', { 'class': 'cbi-tabmenu' }, [
 			tabConfig,
 			tabNetworks,
 			tabPeers,
-			tabTopology
+			tabTopology,
+			tabEvents
 		]);
 
 		const panelConfig = E('div', {
@@ -768,27 +1416,37 @@ return view.extend({
 			'data-tab-active': 'false',
 			'style': 'display:none'
 		}, [ E('div', {}, _('Loading…')) ]);
+		const panelEvents = E('div', {
+			'id': 'zerotier-events',
+			'data-tab': 'events',
+			'data-tab-active': 'false',
+			'style': 'display:none'
+		}, [ E('div', {}, _('Loading…')) ]);
 
 		function switchTab(name) {
 			const isConfig = (name === 'config');
 			const isNetworks = (name === 'networks');
 			const isPeers = (name === 'peers');
 			const isTopology = (name === 'topology');
+			const isEvents = (name === 'events');
 
 			tabConfig.className = isConfig ? 'cbi-tab' : 'cbi-tab-disabled';
 			tabNetworks.className = isNetworks ? 'cbi-tab' : 'cbi-tab-disabled';
 			tabPeers.className = isPeers ? 'cbi-tab' : 'cbi-tab-disabled';
 			tabTopology.className = isTopology ? 'cbi-tab' : 'cbi-tab-disabled';
+			tabEvents.className = isEvents ? 'cbi-tab' : 'cbi-tab-disabled';
 
 			panelConfig.setAttribute('data-tab-active', isConfig ? 'true' : 'false');
 			panelNetworks.setAttribute('data-tab-active', isNetworks ? 'true' : 'false');
 			panelPeers.setAttribute('data-tab-active', isPeers ? 'true' : 'false');
 			panelTopology.setAttribute('data-tab-active', isTopology ? 'true' : 'false');
+			panelEvents.setAttribute('data-tab-active', isEvents ? 'true' : 'false');
 
 			panelConfig.style.display = isConfig ? '' : 'none';
 			panelNetworks.style.display = isNetworks ? '' : 'none';
 			panelPeers.style.display = isPeers ? '' : 'none';
 			panelTopology.style.display = isTopology ? '' : 'none';
+			panelEvents.style.display = isEvents ? '' : 'none';
 
 			self.setSaveActionsVisible(isConfig);
 
@@ -798,6 +1456,8 @@ return view.extend({
 				self.refreshPeers();
 			else if (isTopology)
 				self.refreshTopology();
+			else if (isEvents)
+				self.refreshEvents();
 		}
 
 		tabConfig.addEventListener('click', function(ev) {
@@ -818,6 +1478,11 @@ return view.extend({
 		tabTopology.addEventListener('click', function(ev) {
 			ev.preventDefault();
 			switchTab('topology');
+		});
+
+		tabEvents.addEventListener('click', function(ev) {
+			ev.preventDefault();
+			switchTab('events');
 		});
 
 		return Promise.all([
@@ -849,7 +1514,8 @@ return view.extend({
 				panelConfig,
 				panelNetworks,
 				panelPeers,
-				panelTopology
+				panelTopology,
+				panelEvents
 			]);
 		});
 	}
