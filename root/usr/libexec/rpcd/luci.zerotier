@@ -763,13 +763,10 @@ ping_peer()
 			;;
 	esac
 
-	for _file in /var/lib/luci-app-zerotier/current-peers.tsv; do
-		[ -f "$_file" ] || continue
-		if awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { found = 1 } END { exit !found }' "$_file"; then
-			_known=1
-			break
-		fi
-	done
+	_file="/var/lib/luci-app-zerotier/current-peers.tsv"
+	if [ -f "$_file" ] && awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { found = 1 } END { exit !found }' "$_file"; then
+		_known=1
+	fi
 	if [ "$_known" != "1" ]; then
 		_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
 		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
