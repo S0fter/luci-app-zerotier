@@ -412,177 +412,6 @@ known_peers_decode_mac()
 		"$((0x$6 ^ 0x$_n6))"
 }
 
-known_peers_record()
-{
-	local _file="$1" _network="$2" _node="$3" _ip="$4" _mac="$5" _now="$6"
-	local _tmp
-	_tmp="$_file.tmp"
-	[ -f "$_file" ] || : > "$_file"
-	awk -F '\t' -v OFS='\t' \
-		-v nwid="$_network" -v node="$_node" \
-		-v ip="$_ip" -v mac="$_mac" -v now="$_now" '
-		BEGIN { found = 0 }
-		$1 == nwid && $2 == node && $3 == ip {
-			if (!found) {
-				print nwid, node, ip, mac, $5, now
-				found = 1
-			}
-			next
-		}
-		{ print }
-		END {
-			if (!found && NR < 4096)
-				print nwid, node, ip, mac, now, now
-		}
-	' "$_file" > "$_tmp" || { rm -f "$_tmp"; return 1; }
-	if ! cmp -s "$_tmp" "$_file"; then
-		mv "$_tmp" "$_file"
-		return 0
-	fi
-	rm -f "$_tmp"
-	return 1
-}
-
-ensure_persistent_dir()
-{
-	local _dir="/etc/zerotier-luci"
-
-	umask 077
-	mkdir -p "$_dir" || return 1
-	chmod 700 "$_dir" 2>/dev/null
-
-	if [ ! -f "$_dir/known-peers.tsv" ] && [ -f /etc/zerotier-known-peers.tsv ]; then
-		mv /etc/zerotier-known-peers.tsv "$_dir/known-peers.tsv" 2>/dev/null ||
-			cp /etc/zerotier-known-peers.tsv "$_dir/known-peers.tsv" || return 1
-		chmod 600 "$_dir/known-peers.tsv" 2>/dev/null
-	fi
-
-	rm -f "$_dir/peer-aliases.tsv" "$_dir/peer-aliases.tsv.tmp" \
-		/etc/zerotier-peer-aliases.tsv
-}
-
-collect_known_peers()
-{
-	local _state_dir="/var/lib/luci-app-zerotier"
-	local _ram="$_state_dir/known-peers.tsv"
-	local _persistent="/etc/zerotier-luci/known-peers.tsv"
-	local _current="$_state_dir/current-peers.tsv"
-	local _lock="$_state_dir/known-peers.lock"
-	local _pairs _peer_ids _now _changed=0 _last_flush
-	local _network _device _entry _ip _mac _state _node _neigh_tmp
-	local _current_tmp _owner _rest
-	_current_tmp="$_current.tmp"
-	read -r _owner _rest < /proc/self/stat
-
-	umask 077
-	mkdir -p "$_state_dir" || return 0
-	ensure_persistent_dir || return 0
-	if ! mkdir "$_lock" 2>/dev/null; then
-		local _pid
-		_pid="$(cat "$_lock/pid" 2>/dev/null)"
-		if [ -n "$_pid" ] && ! kill -0 "$_pid" 2>/dev/null; then
-			rm -rf "$_lock"
-			mkdir "$_lock" 2>/dev/null || return 0
-		else
-			return 0
-		fi
-	fi
-	echo "$_owner" > "$_lock/pid"
-
-	if [ ! -f "$_ram" ]; then
-		if [ -f "$_persistent" ]; then
-			cp "$_persistent" "$_ram" 2>/dev/null
-		else
-			: > "$_ram"
-		fi
-	fi
-
-	_peer_ids="$(known_peers_ids "$1" | tr '\n' ' ')"
-	_pairs="$(known_peers_network_pairs)"
-	_now="$(date +%s)"
-	: > "$_current_tmp"
-
-	if [ -n "$_peer_ids" -a -n "$_pairs" ]; then
-		set -f
-		while IFS="$(printf '\t')" read -r _network _device; do
-			case "$_network" in
-				????????????????) ;;
-				*) continue ;;
-			esac
-			case "$_network" in
-				*[!0-9a-fA-F]*) continue ;;
-			esac
-			case "$_device" in
-				""|*[!A-Za-z0-9_.-]*) continue ;;
-			esac
-			[ -d "/sys/class/net/$_device" ] || continue
-
-			_neigh_tmp="$_state_dir/neigh.$_owner"
-			{
-				ip neigh show dev "$_device" 2>/dev/null
-				ip -6 neigh show dev "$_device" 2>/dev/null
-			} > "$_neigh_tmp"
-			while IFS= read -r _entry; do
-				# shellcheck disable=SC2086
-				set -- $_entry
-				[ "$#" -ge 2 ] || continue
-				_ip="$1"
-				case "$_ip" in
-					*[!0-9a-fA-F:.]*) continue ;;
-				esac
-				_mac=""
-				_state=""
-				while [ "$#" -gt 0 ]; do
-					if [ "$1" = "lladdr" ]; then
-						shift
-						[ "$#" -gt 0 ] && _mac="$1"
-					else
-						_state="$1"
-					fi
-					shift
-				done
-				[ -n "$_mac" ] || continue
-				[ "$_state" != "FAILED" ] || continue
-				case "$_mac" in
-					[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]) ;;
-					*) continue ;;
-				esac
-				_node="$(known_peers_decode_mac "$_network" "$_mac")" || continue
-				case " $_peer_ids " in
-					*" $_node "*) ;;
-					*) continue ;;
-				esac
-				printf '%s\t%s\t%s\t%s\t%s\n' \
-					"$_network" "$_node" "$_ip" "$_mac" "$_state" >> "$_current_tmp"
-				known_peers_record "$_ram" "$_network" "$_node" "$_ip" "$_mac" "$_now" && _changed=1
-			done < "$_neigh_tmp"
-			rm -f "$_neigh_tmp"
-		done <<EOF
-$_pairs
-EOF
-		set +f
-	fi
-
-	if ! cmp -s "$_current_tmp" "$_current"; then
-		mv "$_current_tmp" "$_current"
-	else
-		rm -f "$_current_tmp"
-	fi
-
-	if [ "$_changed" = "1" ] || [ "$2" = "force" ]; then
-		_last_flush="$(stat -c %Y "$_persistent" 2>/dev/null)"
-		case "$_last_flush" in
-			""|*[!0-9]*) _last_flush=0 ;;
-		esac
-		if [ "$2" = "force" ] || [ $((_now - _last_flush)) -ge 21600 ]; then
-			cp "$_ram" "$_persistent.tmp" 2>/dev/null &&
-				mv "$_persistent.tmp" "$_persistent"
-		fi
-	fi
-
-	rm -rf "$_lock"
-}
-
 peer_alias_get()
 {
 	local _node="$1" _section _indexes _idx _id _alias _sections _fallback
@@ -837,25 +666,18 @@ known_peers_addresses()
 {
 	local _node="$1"
 	awk -F '\t' -v node="$_node" '
-		FILENAME == ARGV[1] {
-			if ($2 == node)
-				current[$1 SUBSEP $2 SUBSEP $3] = 1
-			next
-		}
 		$2 == node {
-			state = (current[$1 SUBSEP $2 SUBSEP $3] ? "observed" : "previously seen")
-			item = $3 " [" $1 "] (" state ")"
+			item = $3 " [" $1 "] (neighbor cache)"
 			if ($3 in seen)
-			next
-		seen[$3] = 1
-		if (out != "")
-			out = out ", "
-		out = out item
+				next
+			seen[$3] = 1
+			if (out != "")
+				out = out ", "
+			out = out item
 		}
 		END { print out }
-	' /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv /etc/zerotier-luci/known-peers.tsv 2>/dev/null
+	' /var/lib/luci-app-zerotier/current-peers.tsv 2>/dev/null
 }
-
 
 ping_peer()
 {
@@ -894,8 +716,7 @@ ping_peer()
 			;;
 	esac
 
-	ensure_persistent_dir || { json_error "Unable to access persistent peer cache"; return 1; }
-	for _file in /var/lib/luci-app-zerotier/current-peers.tsv /var/lib/luci-app-zerotier/known-peers.tsv /etc/zerotier-luci/known-peers.tsv; do
+	for _file in /var/lib/luci-app-zerotier/current-peers.tsv; do
 		[ -f "$_file" ] || continue
 		if awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { found = 1 } END { exit !found }' "$_file"; then
 			_known=1
@@ -976,24 +797,6 @@ EOF
 	json_cleanup
 }
 
-force_save_known_peers()
-{
-	local _dump
-	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)" || {
-		json_error "Failed to get ZeroTier peer list"
-		return 1
-	}
-	[ -n "$_dump" ] || {
-		json_error "Failed to get ZeroTier peer list"
-		return 1
-	}
-	collect_known_peers "$_dump" force
-	json_init
-	json_add_boolean "saved" 1
-	json_add_string "file" "/etc/zerotier-luci/known-peers.tsv"
-	json_dump
-}
-
 get_peers()
 {
 	if ! is_executable "$ZEROTIER_CLI"; then
@@ -1009,7 +812,7 @@ get_peers()
 		return 1
 	fi
 
-	collect_known_peers "$_dump"
+	collect_current_peers "$_dump"
 
 	json_set_namespace "input"
 	json_init
@@ -1189,9 +992,6 @@ case "$1" in
 				json_get_vars network index name id ipv4 ipv6
 				json_cleanup
 				set_device "$network" "$index" "$name" "$id" "$ipv4" "$ipv6"
-				;;
-			forceSaveKnownPeers)
-				force_save_known_peers
 				;;
 			pingPeer)
 				read -r input
