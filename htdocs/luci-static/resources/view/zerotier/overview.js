@@ -422,10 +422,12 @@ return view.extend({
 				this._peerEvents = (Array.isArray(eventList) ? eventList : []).slice().reverse().map(function(line) {
 					const value = String(line || '');
 					const split = value.indexOf('\t');
-					const time = split >= 0 ? value.slice(0, split) : '';
+					let time = split >= 0 ? value.slice(0, split) : '';
 					let text = split >= 0 ? value.slice(split + 1) : value;
-					if (text.indexOf('logread: ') === 0)
+					if (text.indexOf('logread: ') === 0) {
+						time = '';
 						text = text.slice(9);
+					}
 					return {
 						time: time === 'SYSLOG' ? '' : time,
 						text: text
@@ -1062,8 +1064,7 @@ return view.extend({
 							}).catch(function(err) {
 								pingResults[key] = { received: 0, error: true, message: String(err.message || err) };
 							}).finally(function() {
-								delete pingInFlight[key];
-								self.redrawTopology();
+													self.redrawTopology();
 							});
 						});
 						addressText.appendChild(span);
