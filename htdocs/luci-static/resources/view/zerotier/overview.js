@@ -877,12 +877,25 @@ return view.extend({
 				warning ? 'var(--warn-color-high, currentColor)' :
 				card.state === false ? 'var(--error-color-high, currentColor)' :
 				'var(--text-color-medium, currentColor)';
-			const peerChecks = card.peerId ? cardChecks[card.peerId] : null;
-			const checkRunning = peerChecks && (peerChecks.ping === 'running' || peerChecks.nud === 'running' ||
-				peerChecks.nud === 'PROBE' || peerChecks.nud === 'INCOMPLETE' || peerChecks.nud === 'UNKNOWN');
-			const checkFailed = peerChecks && (peerChecks.nud === 'FAILED' || peerChecks.nud === 'ERROR' || peerChecks.ping === false);
-			const checkPassed = peerChecks && (peerChecks.nud === 'REACHABLE' || peerChecks.nud === 'STALE' ||
-				peerChecks.nud === 'DELAY' || peerChecks.ping === true);
+			const peerCheckItems = card.peerId ? Object.keys(cardChecks).filter(function(key) {
+				return key.indexOf(card.peerId + '|') === 0;
+				}).map(function(key) { return cardChecks[key]; }) : [];
+			const peerChecks = peerCheckItems.reduce(function(result, item) {
+				if (item.ping != null) result.ping = item.ping;
+				if (item.nud) result.nud = item.nud;
+				return result;
+			}, {});
+			const checkRunning = peerCheckItems.some(function(item) {
+				return item.ping === 'running' || item.nud === 'running' ||
+					item.nud === 'PROBE' || item.nud === 'INCOMPLETE' || item.nud === 'UNKNOWN';
+			});
+			const checkFailed = peerCheckItems.some(function(item) {
+				return item.nud === 'FAILED' || item.nud === 'ERROR' || item.ping === false;
+			});
+			const checkPassed = peerCheckItems.some(function(item) {
+				return item.nud === 'REACHABLE' || item.nud === 'STALE' ||
+					item.nud === 'DELAY' || item.ping === true;
+			});
 			const cardFill = checkRunning ? 'var(--warn-color-low, rgba(197,139,34,0.16))' :
 				checkFailed ? 'var(--error-color-low, rgba(196,68,68,0.12))' :
 				checkPassed ? 'var(--success-color-low, rgba(41,157,85,0.12))' :
@@ -1313,9 +1326,10 @@ return view.extend({
 
 		const checks = this._cardChecks || (this._cardChecks = {});
 		targets.forEach(function(target) {
-			const node = target.split('\t')[0];
-			checks[node] = checks[node] || {};
-			checks[node].nud = 'running';
+			const parts = target.split('\t');
+			const key = parts[0] + '|' + parts[1];
+			checks[key] = checks[key] || {};
+			checks[key].nud = 'running';
 		});
 		this.redrawTopology();
 
@@ -1325,8 +1339,9 @@ return view.extend({
 				throw new Error(result.error || _('Device check failed'));
 			const results = Array.isArray(result.results) ? result.results : [];
 			results.forEach(function(item) {
-				checks[item.node] = checks[item.node] || {};
-				checks[item.node].nud = item.accepted ? (item.state || 'PROBE') : 'ERROR';
+				const key = item.node + '|' + item.ip;
+				checks[key] = checks[key] || {};
+				checks[key].nud = item.accepted ? (item.state || 'PROBE') : 'ERROR';
 			});
 		}, this)).catch(function(err) {
 			ui.addNotification(null, E('p', {}, _('Device check failed: %s').format(err.message || err)), 'error');
@@ -1378,6 +1393,13 @@ return view.extend({
 			}
 		});
 
+		devices.forEach(function(device) {
+			const node = String(device.id || '').trim();
+			if (!/^[0-9a-fA-F]{10}$/.test(node))
+				return;
+			addTarget(node, device.ipv4);
+			addTarget(node, device.ipv6);
+		});
 		if (!targets.length) {
 			ui.addNotification(null, E('p', {}, _('No peer IP addresses are available to check.')), 'info');
 			return Promise.resolve();
@@ -1389,8 +1411,8 @@ return view.extend({
 		targets.forEach(function(target) {
 			const parts = target.split('\t');
 			pingInFlight[parts[0] + '|' + parts[1]] = true;
-			checks[parts[0]] = checks[parts[0]] || {};
-			checks[parts[0]].ping = 'running';
+			checks[parts[0] + '|' + parts[1]] = checks[parts[0] + '|' + parts[1]] || {};
+			checks[parts[0] + '|' + parts[1]].ping = 'running';
 		});
 		this.redrawTopology();
 
@@ -1405,17 +1427,25 @@ return view.extend({
 					received: Number(item.received) || 0,
 					avg: Number(item.avg_ms) || 0
 				};
-				checks[item.node] = checks[item.node] || {};
-				checks[item.node].ping = Number(item.received) > 0;
+				checks[key] = checks[key] || {};
+				checks[key].ping = Number(item.received) > 0;
 			});
+			return new Promise(function(resolve) {
+				window.setTimeout(resolve, 2000);
+			}).then(function() {
+				return this.refreshPeers();
+			}.bind(this)).then(function() {
+				return this.refreshTopology();
+			}.bind(this));
 		}, this)).catch(function(err) {
 			ui.addNotification(null, E('p', {}, _('Device check failed: %s').format(err.message || err)), 'error');
 		}).finally(L.bind(function() {
 			targets.forEach(function(target) {
 				const parts = target.split('\t');
 				delete pingInFlight[parts[0] + '|' + parts[1]];
-				if (checks[parts[0]] && checks[parts[0]].ping === 'running')
-					checks[parts[0]].ping = false;
+				const key = parts[0] + '|' + parts[1];
+				if (checks[key] && checks[key].ping === 'running')
+					checks[key].ping = false;
 			});
 			this.redrawTopology();
 		}, this));
