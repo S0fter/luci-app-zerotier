@@ -1336,7 +1336,6 @@ return view.extend({
 			const key = parts[0] + '|' + parts[1];
 			checks[key] = checks[key] || {};
 			delete checks[key].ping;
-			delete pingInFlight[key];
 			checks[key].nud = 'running';
 		});
 		this.redrawTopology();
