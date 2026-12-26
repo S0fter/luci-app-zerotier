@@ -419,7 +419,7 @@ collect_current_peers()
 	_current="$_state_dir/current-peers.tsv"
 	_tmp="$_current.$$"
 	mkdir -p "$_state_dir" || return 0
-	_peer_ids="$(known_peers_ids "$1" | tr '\n' ' ')"
+	_peer_ids="$(known_peers_ids "$1" | tr 'A-F' 'a-f' | tr '\n' ' ')"
 	_pairs="$(known_peers_network_pairs)"
 	: > "$_tmp"
 	if [ -n "$_peer_ids" ] && [ -n "$_pairs" ]; then
@@ -729,13 +729,14 @@ neighbor_cache_addresses()
 
 peer_ip_is_known()
 {
-	local _node="$1" _ip="$2" _known=0 _file _ip_lc _sections _section _indexes _idx _id _member_ipv4 _member_ipv6
+	local _node="$1" _ip="$2" _known=0 _file _ip_lc _node_lc _sections _section _indexes _idx _id _member_ipv4 _member_ipv6
 	_file="/var/lib/luci-app-zerotier/current-peers.tsv"
-	if [ -f "$_file" ] && awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { found = 1 } END { exit !found }' "$_file"; then
+	_node_lc="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
+	if [ -f "$_file" ] && awk -F '\t' -v node="$_node_lc" -v ip="$_ip_lc" 'tolower($2) == node && tolower($3) == ip { found = 1 } END { exit !found }' "$_file"; then
 		_known=1
 	fi
 	if [ "$_known" != "1" ]; then
-		_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
 		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
 		while IFS= read -r _section; do
 			[ -n "$_section" ] || continue
@@ -743,9 +744,9 @@ peer_ip_is_known()
 			while IFS= read -r _idx; do
 				[ -n "$_idx" ] || continue
 				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
-				[ "$_id" = "$_node" ] || continue
-				_member_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
-				_member_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f')"
+				[ "$_id" = "$_node_lc" ] || continue
+				_member_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
+				_member_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
 				if [ "$_ip_lc" = "$_member_ipv4" ] || [ "$_ip_lc" = "$_member_ipv6" ]; then
 					_known=1
 					break
@@ -765,16 +766,17 @@ peer_probe_info()
 {
 	local _node="$1" _ip="$2" _file="/var/lib/luci-app-zerotier/current-peers.tsv"
 	local _network="" _mac="" _device="" _pairs _section _sections _indexes _idx _id _ipv4 _ipv6
-	local _n1 _n2 _n3 _n4 _n5 _z2 _z3 _z4 _z5 _z6 _m2 _m3 _m4 _m5 _m6 _ip_lc
+	local _n1 _n2 _n3 _n4 _n5 _z2 _z3 _z4 _z5 _z6 _m2 _m3 _m4 _m5 _m6 _ip_lc _node_lc
+	_node_lc="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
 
 	if [ -f "$_file" ]; then
 		IFS="$(printf '\t')" read -r _network _id _ipv4 _mac _device <<EOF
-$(awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5; exit }' "$_file")
+$(awk -F '\t' -v node="$_node_lc" -v ip="$_ip_lc" 'tolower($2) == node && tolower($3) == ip { print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5; exit }' "$_file")
 EOF
 	fi
 
 	if [ -z "$_network" ]; then
-		_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
 		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
 		while IFS= read -r _section; do
 			[ -n "$_section" ] || continue
@@ -782,9 +784,9 @@ EOF
 			while IFS= read -r _idx; do
 				[ -n "$_idx" ] || continue
 				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
-				[ "$_id" = "$(printf '%s' "$_node" | tr 'A-F' 'a-f')" ] || continue
-				_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null | tr 'A-F' 'a-f')"
-				_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f')"
+				[ "$_id" = "$_node_lc" ] || continue
+				_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
+				_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
 				if [ "$_ip_lc" = "$_ipv4" ] || [ "$_ip_lc" = "$_ipv6" ]; then
 					_network="$(uci -q get "$CONFIG.$_section.id" 2>/dev/null)"
 					break
@@ -806,7 +808,7 @@ EOF
 
 	_pairs="$(known_peers_network_pairs)"
 	while IFS="$(printf '\t')" read -r _id _device; do
-		[ "$_id" = "$_network" ] && break
+		[ "$(printf '%s' "$_id" | tr 'A-F' 'a-f')" = "$(printf '%s' "$_network" | tr 'A-F' 'a-f')" ] && break
 		_device=""
 	done <<EOF
 $_pairs
@@ -814,7 +816,7 @@ EOF
 	[ -n "$_device" ] && [ -d "/sys/class/net/$_device" ] || return 1
 
 	if [ -z "$_mac" ]; then
-		_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+		_node="$_node_lc"
 		_n1="$(printf '%s' "$_node" | cut -c1-2)"
 		_n2="$(printf '%s' "$_node" | cut -c3-4)"
 		_n3="$(printf '%s' "$_node" | cut -c5-6)"
