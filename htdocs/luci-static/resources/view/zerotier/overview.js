@@ -109,6 +109,12 @@ const callGetPeers = rpc.declare({
 	expect: { '': {} }
 });
 
+const callGetVersion = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'getVersion',
+	expect: { '': {} }
+});
+
 const callPingPeer = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'pingPeer',
@@ -1162,14 +1168,15 @@ return view.extend({
 			});
 		});
 		const localTitleLines = wrapText(_('Me') + '  {' + nodeId + '}', L.localTitleMaxChars);
-		const localDetailRows = [];
+		const localDetailRows = [{ lines: [ _('ZeroTier') ], active: true }];
 		const localHeight = Math.max(density === 'comfortable' ? L.localCardMinHeightComfortable : L.localCardMinHeightCompact,
 			L.cardBaseHeight + localTitleLines.length * titleLineHeight +
-			(localAddresses.length + localDetailRows.reduce(function(total, row) { return total + row.length; }, 0)) * detailLineHeight);
+			(localAddresses.length + localDetailRows.reduce(function(total, row) { return total + row.lines.length; }, 0)) * detailLineHeight);
 		const localCard = {
 			x: centerX, y: 0, width: nodeWidth, height: localHeight,
 			titleLines: localTitleLines,
 			detailRows: localDetailRows,
+			version: this._ztVersion || '',
 			localAddresses: localAddresses,
 			kind: 'local',
 			key: 'local'
@@ -1347,9 +1354,10 @@ return view.extend({
 			ui.addNotification(null, E('p', {}, _('Device check failed: %s').format(err.message || err)), 'error');
 		}).finally(L.bind(function() {
 			targets.forEach(function(target) {
-				const node = target.split('\t')[0];
-				if (checks[node] && checks[node].nud === 'running')
-					checks[node].nud = 'UNKNOWN';
+				const parts = target.split('\t');
+				const key = parts[0] + '|' + parts[1];
+				if (checks[key] && checks[key].nud === 'running')
+					checks[key].nud = 'UNKNOWN';
 			});
 			this.redrawTopology();
 		}, this));
@@ -1467,13 +1475,15 @@ return view.extend({
 			callGetNetworks(),
 			peerPromise,
 			this._ztStatus.getServiceStatus(),
-			callGetDevices()
+			callGetDevices(),
+			callGetVersion()
 		]).then(L.bind(function(results) {
 			this._topologyErrLogged = false;
 			const networks = results[0]?.zerotier?.networks;
 			const peers = results[1]?.zerotier?.peers;
 			const node = results[2]?.node || '';
 			const devices = results[3]?.zerotier?.devices || [];
+			this._ztVersion = results[4]?.zerotier?.version || '';
 			this._topologyData = { networks: networks, peers: peers, node: node, devices: devices };
 			container.replaceChildren(this.renderTopology(networks, peers, node, devices));
 		}, this)).catch(L.bind(function(err) {
