@@ -878,7 +878,8 @@ return view.extend({
 				card.state === false ? 'var(--error-color-high, currentColor)' :
 				'var(--text-color-medium, currentColor)';
 			const peerChecks = card.peerId ? cardChecks[card.peerId] : null;
-			const checkRunning = peerChecks && (peerChecks.ping === 'running' || peerChecks.nud === 'running');
+			const checkRunning = peerChecks && (peerChecks.ping === 'running' || peerChecks.nud === 'running' ||
+				peerChecks.nud === 'PROBE' || peerChecks.nud === 'INCOMPLETE');
 			const checkFailed = peerChecks && (peerChecks.nud === 'FAILED' || peerChecks.ping === false);
 			const checkPassed = peerChecks && (peerChecks.nud === 'REACHABLE' || peerChecks.nud === 'STALE' ||
 				peerChecks.nud === 'DELAY' || peerChecks.ping === true);
@@ -1294,6 +1295,14 @@ return view.extend({
 				addTarget(node, member.ipv4);
 				addTarget(node, member.ipv6);
 			}
+		});
+
+		devices.forEach(function(device) {
+			const node = String(device.id || '').trim();
+			if (!/^[0-9a-fA-F]{10}$/.test(node))
+				return;
+			addTarget(node, device.ipv4);
+			addTarget(node, device.ipv6);
 		});
 
 		if (!targets.length) {

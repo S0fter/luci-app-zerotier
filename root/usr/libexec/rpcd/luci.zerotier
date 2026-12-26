@@ -838,7 +838,7 @@ EOF
 
 probe_neighbors()
 {
-	local _targets="$1" _tmp="/tmp/luci-zerotier-nud.$" _count=0
+	local _targets="$1" _tmp="/tmp/luci-zerotier-nud.$$" _count=0
 	local _node _ip _info _network _device _mac _ipv6 _accepted _entry _state
 	[ -n "$_targets" ] || { json_error "No neighbor targets supplied"; return 1; }
 	mkdir -p "$_tmp" || { json_error "Unable to create NUD workspace"; return 1; }
