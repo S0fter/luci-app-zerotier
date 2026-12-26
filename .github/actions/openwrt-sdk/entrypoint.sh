@@ -66,11 +66,23 @@ group "feeds update -a"
 endgroup
 
 if [ "${DISABLE_LUCI_JSMIN:-0}" = "1" ]; then
+	# luci-base defines CONFIG_LUCI_JSMIN; install it before defconfig
+	# so Kconfig knows the symbol and does not discard this setting.
+	group "feeds install luci-base"
+	./scripts/feeds install -p luci luci-base
+	endgroup
 	echo "# CONFIG_LUCI_JSMIN is not set" >> .config
 fi
 
 group "make defconfig"
 make defconfig
+if [ "${DISABLE_LUCI_JSMIN:-0}" = "1" ]; then
+	if grep -q '^CONFIG_LUCI_JSMIN=[ym]$' .config; then
+		echo "::error::DISABLE_LUCI_JSMIN was requested, but CONFIG_LUCI_JSMIN is still enabled after defconfig."
+		exit 1
+	fi
+	echo "Verified: CONFIG_LUCI_JSMIN is disabled for this build."
+fi
 endgroup
 
 if [ -z "$PACKAGES" ]; then
