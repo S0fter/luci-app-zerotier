@@ -728,6 +728,164 @@ neighbor_cache_addresses()
 	' /var/lib/luci-app-zerotier/current-peers.tsv 2>/dev/null
 }
 
+
+peer_ip_is_known()
+{
+	local _node="$1" _ip="$2" _known=0 _file _ip_lc _sections _section _indexes _idx _id _member_ipv4 _member_ipv6
+	_file="/var/lib/luci-app-zerotier/current-peers.tsv"
+	if [ -f "$_file" ] && awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { found = 1 } END { exit !found }' "$_file"; then
+		_known=1
+	fi
+	if [ "$_known" != "1" ]; then
+		_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
+		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
+		while IFS= read -r _section; do
+			[ -n "$_section" ] || continue
+			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
+			while IFS= read -r _idx; do
+				[ -n "$_idx" ] || continue
+				_id="$(uci -q get "$CONFIG.$_section.device_\${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
+				[ "$_id" = "$_node" ] || continue
+				_member_ipv4="$(uci -q get "$CONFIG.$_section.device_\${_idx}_ipv4" 2>/dev/null)"
+				_member_ipv6="$(uci -q get "$CONFIG.$_section.device_\${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f')"
+				if [ "$_ip_lc" = "$_member_ipv4" ] || [ "$_ip_lc" = "$_member_ipv6" ]; then
+					_known=1
+					break
+				fi
+			done <<EOF
+$_indexes
+EOF
+			[ "$_known" = "1" ] && break
+		done <<EOF
+$_sections
+EOF
+	fi
+	[ "$_known" = "1" ]
+}
+
+ping_peers()
+{
+	local _targets="$1" _tmp="/tmp/luci-zerotier-ping.$" _count=0 _running=0
+	local _node _ip _ipv6 _pid _pids _output _received _avg _i _file
+	[ -n "$_targets" ] || { json_error "No ping targets supplied"; return 1; }
+	mkdir -p "$_tmp" || { json_error "Unable to create ping workspace"; return 1; }
+	: > "$_tmp/targets"
+	while IFS="$(printf '\t')" read -r _node _ip; do
+		[ -n "$_node$_ip" ] || continue
+		_count=$((_count + 1))
+		[ "$_count" -le 16 ] || { rm -rf "$_tmp"; json_error "Maximum 16 ping targets"; return 1; }
+		case "$_node" in
+			??????????) ;;
+			*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;;
+		esac
+		case "$_node" in *[!0-9a-fA-F]*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;; esac
+		case "$_ip" in
+			*[!0-9A-Fa-f:.]*) rm -rf "$_tmp"; json_error "Invalid IP address"; return 1 ;;
+			*:* ) [ "\${#_ip}" -le 45 ] || { rm -rf "$_tmp"; json_error "Invalid IPv6 address"; return 1; }; _ipv6=1 ;;
+			*)
+				printf '%s\n' "$_ip" | awk -F. '
+					NF != 4 { valid = 0; exit }
+					{
+						valid = 1
+						for (i = 1; i <= 4; i++)
+							if ($i == "" || $i !~ /^[0-9]+$/ || $i + 0 > 255)
+								valid = 0
+					}
+					END { exit !valid }
+				' || { rm -rf "$_tmp"; json_error "Invalid IPv4 address"; return 1; }
+				_ipv6=0
+				;;
+		esac
+		peer_ip_is_known "$_node" "$_ip" || {
+			rm -rf "$_tmp"
+			json_error "Peer address is not in the current neighbor cache or configured members"
+			return 1
+		}
+		printf '%s\t%s\t%s\n' "$_node" "$_ip" "$_ipv6" >> "$_tmp/targets"
+	done <<EOF
+$_targets
+EOF
+	[ "$_count" -gt 0 ] || { rm -rf "$_tmp"; json_error "No valid ping targets supplied"; return 1; }
+
+	_i=0
+	_pids=""
+	while IFS="$(printf '\t')" read -r _node _ip _ipv6; do
+		_i=$((_i + 1))
+		_file="$_tmp/$_i"
+		(
+			if [ "$_ipv6" = "1" ]; then
+				if command -v ping6 >/dev/null 2>&1; then
+					_output="$(ping6 -c 4 -W 1 "$_ip" 2>&1)"
+				else
+					_output="$(ping -6 -c 4 -W 1 "$_ip" 2>&1)"
+				fi
+			else
+				_output="$(ping -c 4 -W 1 "$_ip" 2>&1)"
+			fi
+			_received="$(printf '%s\n' "$_output" | awk '
+				/packets transmitted/ {
+					for (i = 1; i <= NF; i++) {
+						if ($i ~ /^transmitted,?$/) {
+							n = $(i + 1)
+							gsub(/[^0-9]/, "", n)
+							print n
+							exit
+						}
+					}
+				}
+			')"
+			_avg="$(printf '%s\n' "$_output" | awk '
+				/^(rtt|round-trip) / {
+					sub(/^.* = /, "")
+					split($0, a, "/")
+					gsub(/[^0-9.]/, "", a[2])
+					if (a[2] != "")
+						print a[2]
+					exit
+				}
+			')"
+			case "$_received" in ""|*[!0-9]*) _received=0 ;; esac
+			case "$_avg" in *[!0-9.]*|'') _avg="" ;; esac
+			printf '%s\t%s\n' "$_received" "$_avg" > "$_file"
+		) &
+		_pids="\${_pids:+$_pids }$!"
+		_running=$((_running + 1))
+		if [ "$_running" -ge 4 ]; then
+			for _pid in $_pids; do wait "$_pid"; done
+			_pids=""
+			_running=0
+		fi
+	done < "$_tmp/targets"
+	for _pid in $_pids; do wait "$_pid"; done
+
+	json_init
+	json_add_object "zerotier"
+	json_add_array "results"
+	_i=0
+	while IFS="$(printf '\t')" read -r _node _ip _ipv6; do
+		_i=$((_i + 1))
+		_received=0
+		_avg=""
+		_file="$_tmp/$_i"
+		if [ -f "$_file" ]; then
+			IFS="$(printf '\t')" read -r _received _avg < "$_file"
+		fi
+		case "$_received" in ""|*[!0-9]*) _received=0 ;; esac
+		json_add_object ""
+		json_add_string "node" "$_node"
+		json_add_string "ip" "$_ip"
+		json_add_int "received" "$_received"
+		[ -n "$_avg" ] && json_add_string "avg_ms" "$_avg"
+		[ "$_received" -eq 4 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
+		json_close_object
+	done < "$_tmp/targets"
+	json_close_array
+	json_close_object
+	json_dump
+	json_cleanup
+	rm -rf "$_tmp"
+}
+
 ping_peer()
 {
 	local _node="$1" _ip="$2" _known=0 _output _received _avg _file _ipv6=0
@@ -992,6 +1150,10 @@ case "$1" in
 		json_add_string "ip" "ip"
 		json_close_object
 
+		json_add_object "pingPeers"
+		json_add_string "targets" "targets"
+		json_close_object
+
 		json_add_object "setPeerAlias"
 		json_add_string "node" "node"
 		json_add_string "alias" "alias"
@@ -1050,6 +1212,14 @@ case "$1" in
 				json_get_var ip ip
 				json_cleanup
 				ping_peer "$node" "$ip"
+				;;
+			pingPeers)
+				read -r input
+				json_load "$input"
+				targets=''
+				json_get_var targets targets
+				json_cleanup
+				ping_peers "$targets"
 				;;
 			setPeerAlias)
 				read -r input
