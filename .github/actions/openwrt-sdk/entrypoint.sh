@@ -72,7 +72,13 @@ fi
 group "make defconfig"
 make defconfig
 if [ "${DISABLE_LUCI_JSMIN:-0}" = "1" ]; then
-	if ! grep -q '^# CONFIG_LUCI_JSMIN is not set
+	if grep -q '^CONFIG_LUCI_JSMIN=[ym]$' .config; then
+		echo "::error::DISABLE_LUCI_JSMIN was requested, but CONFIG_LUCI_JSMIN is still enabled after defconfig."
+		exit 1
+	fi
+	echo "Verified: CONFIG_LUCI_JSMIN is disabled for this build."
+fi
+endgroup
 
 if [ -z "$PACKAGES" ]; then
 	# compile all packages in feed
