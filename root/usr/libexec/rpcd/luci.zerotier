@@ -419,6 +419,8 @@ collect_current_peers()
 	_current="$_state_dir/current-peers.tsv"
 	_tmp="$_current.$$"
 	mkdir -p "$_state_dir" || return 0
+	# Remove the obsolete RAM cache; current-peers.tsv is the only runtime cache.
+	rm -f "$_state_dir/known-peers.tsv"
 	_peer_ids="$(known_peers_ids "$1" | tr '\n' ' ')"
 	_pairs="$(known_peers_network_pairs)"
 	: > "$_tmp"
