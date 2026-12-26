@@ -1157,31 +1157,43 @@ EOF
 }
 
 
+
 record_peer_events()
 (
 	. /usr/share/libubox/jshn.sh
 	local _dir="/tmp/luci-app-zerotier"
 	local _log="$_dir/events.log"
-	local _state="$_dir/peer-state.tsv" _new="$_dir/peer-state.$"
+	local _state="$_dir/peer-state.tsv" _new="$_dir/peer-state.new"
+	local _lock="$_dir/events.lock" _logtmp="$_dir/logread.new"
+	local _logtrim="$_dir/events.trim"
 	local _dump="$1" _index=1 _address _tunneled _link _active
-	local _old _node _line _last _logtmp="$_dir/logread.$"
+	local _old _node _line _last _path_index
 	mkdir -p "$_dir" || exit 0
+	mkdir "$_lock" 2>/dev/null || exit 0
+	trap 'rm -rf "$_lock"' EXIT HUP INT TERM
 	: > "$_new"
 	json_init
 	json_load "{\"peers\":$_dump}" || exit 0
 	json_select peers || exit 0
 	while json_is_a "$_index" object; do
 		json_select "$_index"
-		json_get_vars address tunneled
-		case "$tunneled" in 1|true) _link="RELAY" ;; 0|false) _link="DIRECT" ;; *) _link="UNKNOWN" ;; esac
+		json_get_var _address address
+		json_get_var _tunneled tunneled
+		case "$_tunneled" in
+			1|true) _link="RELAY" ;;
+			0|false) _link="DIRECT" ;;
+			*) _link="UNKNOWN" ;;
+		esac
 		_active=0
 		if json_select paths; then
-			local _path_index=1
+			_path_index=1
 			while json_is_a "$_path_index" object; do
 				json_select "$_path_index"
-				json_get_vars preferred active
-				if [ "$preferred" = "1" ]; then
-					case "$active" in 1|true) _active=1 ;; esac
+				local _preferred _path_active
+				json_get_var _preferred preferred
+				json_get_var _path_active active
+				if [ "$_preferred" = "1" ]; then
+					case "$_path_active" in 1|true) _active=1 ;; esac
 					json_select ..
 					break
 				fi
@@ -1205,42 +1217,52 @@ record_peer_events()
 $_old
 EOF
 				[ "$_old_link" = "$_link" ] || printf '%s\tPeer %s link changed: %s -> %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_address" "$_old_link" "$_link" >> "$_log"
-				[ "$_old_active" = "$_active" ] || {
+				if [ "$_old_active" != "$_active" ]; then
 					if [ "$_active" = "1" ]; then
 						_line="Peer $_address active path restored"
 					else
 						_line="Peer $_address active path lost"
 					fi
 					printf '%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_line" >> "$_log"
-				}
+				fi
 			fi
 		fi
 		_index=$((_index + 1))
 	done
 	if [ -f "$_state" ]; then
-		while IFS="$(printf '\t')" read -r _node _link _active; do
-			grep -q "^$_node$(printf '\t')" "$_new" || printf '%s\tPeer %s no longer reported by listpeers\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_node" >> "$_log"
+		while IFS="$(printf '\t')" read -r _node _old_link _old_active; do
+			awk -F '\t' -v n="$_node" '$1 == n { found=1 } END { exit !found }' "$_new" ||
+				printf '%s\tPeer %s no longer reported by listpeers\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_node" >> "$_log"
 		done < "$_state"
 	fi
 	mv "$_new" "$_state"
 
 	_last="$(cat "$_dir/logread.last" 2>/dev/null)"
 	logread 2>/dev/null | grep -Ei 'zerotier|zt' | grep -Evi 'due to|http' > "$_logtmp"
-	if [ -n "$_last" ]; then
-		awk -v last="$_last" '$0 == last { found=1; next } found { print }' "$_logtmp" |
-		while IFS= read -r _line; do
-			printf '%s\tlogread: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_line" >> "$_log"
-		done
-	else
-		tail -n 30 "$_logtmp" |
-		while IFS= read -r _line; do
-			printf '%s\tlogread: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_line" >> "$_log"
-		done
+	if [ -s "$_logtmp" ]; then
+		if [ -n "$_last" ]; then
+			awk -v last="$_last" '
+				{ lines[NR] = $0; if ($0 == last) last_nr = NR }
+				END {
+					if (last_nr)
+						for (i = last_nr + 1; i <= NR; i++)
+							print lines[i]
+				}
+			' "$_logtmp" |
+			while IFS= read -r _line; do
+				printf 'SYSLOG\t%s\n' "$_line" >> "$_log"
+			done
+		else
+			tail -n 30 "$_logtmp" |
+			while IFS= read -r _line; do
+				printf 'SYSLOG\t%s\n' "$_line" >> "$_log"
+			done
+		fi
+		tail -n 1 "$_logtmp" > "$_dir/logread.last"
 	fi
-	tail -n 1 "$_logtmp" > "$_dir/logread.last"
 	rm -f "$_logtmp"
 	if [ -f "$_log" ]; then
-		tail -n 1000 "$_log" > "$_log.$" && mv "$_log.$" "$_log"
+		tail -n 1000 "$_log" > "$_logtrim" && mv "$_logtrim" "$_log"
 	fi
 )
 
