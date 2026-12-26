@@ -12,7 +12,9 @@
 					"getDevices",
 					"setDevice",
 					"pingPeer",
-					"setPeerAlias"
+					"setPeerAlias",
+					"pingPeers",
+					"probeNeighbors"
 				]
 			},
 			"uci": [
@@ -24,8 +26,7 @@
 				"luci.zerotier": [
 					"setInitAction",
 					"setPeerAlias",
-					"setDevice",
-					"forceSaveKnownPeers"
+					"setDevice"
 				]
 			},
 			"uci": [

@@ -419,8 +419,6 @@ collect_current_peers()
 	_current="$_state_dir/current-peers.tsv"
 	_tmp="$_current.$$"
 	mkdir -p "$_state_dir" || return 0
-	# Remove the obsolete RAM cache; current-peers.tsv is the only runtime cache.
-	rm -f "$_state_dir/known-peers.tsv"
 	_peer_ids="$(known_peers_ids "$1" | tr '\n' ' ')"
 	_pairs="$(known_peers_network_pairs)"
 	: > "$_tmp"
@@ -763,6 +761,147 @@ EOF
 	[ "$_known" = "1" ]
 }
 
+peer_probe_info()
+{
+	local _node="$1" _ip="$2" _file="/var/lib/luci-app-zerotier/current-peers.tsv"
+	local _network="" _mac="" _device="" _pairs _section _sections _indexes _idx _id _ipv4 _ipv6
+	local _n1 _n2 _n3 _n4 _n5 _m2 _m3 _m4 _m5 _m6 _ip_lc
+
+	if [ -f "$_file" ]; then
+		IFS="$(printf '\t')" read -r _network _id _ipv4 _mac _device <<EOF
+$(awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5; exit }' "$_file")
+EOF
+	fi
+
+	if [ -z "$_network" ]; then
+		_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
+		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
+		while IFS= read -r _section; do
+			[ -n "$_section" ] || continue
+			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
+			while IFS= read -r _idx; do
+				[ -n "$_idx" ] || continue
+				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
+				[ "$_id" = "$(printf '%s' "$_node" | tr 'A-F' 'a-f')" ] || continue
+				_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null | tr 'A-F' 'a-f')"
+				_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f')"
+				if [ "$_ip_lc" = "$_ipv4" ] || [ "$_ip_lc" = "$_ipv6" ]; then
+					_network="$(uci -q get "$CONFIG.$_section.id" 2>/dev/null)"
+					break
+				fi
+			done <<EOF
+$_indexes
+EOF
+			[ -n "$_network" ] && break
+		done <<EOF
+$_sections
+EOF
+	fi
+
+	case "$_network" in
+		????????????????) ;;
+		*) return 1 ;;
+	esac
+	case "$_network" in *[!0-9a-fA-F]*) return 1 ;; esac
+
+	_pairs="$(known_peers_network_pairs)"
+	while IFS="$(printf '\t')" read -r _id _device; do
+		[ "$_id" = "$_network" ] && break
+		_device=""
+	done <<EOF
+$_pairs
+EOF
+	[ -n "$_device" ] && [ -d "/sys/class/net/$_device" ] || return 1
+
+	if [ -z "$_mac" ]; then
+		_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+		_n1="$(printf '%s' "$_node" | cut -c1-2)"
+		_n2="$(printf '%s' "$_node" | cut -c3-4)"
+		_n3="$(printf '%s' "$_node" | cut -c5-6)"
+		_n4="$(printf '%s' "$_node" | cut -c7-8)"
+		_n5="$(printf '%s' "$_node" | cut -c9-10)"
+		_m2="$(printf '%02x' "$((0x$_n1 ^ 0x$(printf '%s' "$_network" | cut -c13-14)))")"
+		_m3="$(printf '%02x' "$((0x$_n2 ^ 0x$(printf '%s' "$_network" | cut -c11-12)))")"
+		_m4="$(printf '%02x' "$((0x$_n3 ^ 0x$(printf '%s' "$_network" | cut -c9-10)))")"
+		_m5="$(printf '%02x' "$((0x$_n4 ^ 0x$(printf '%s' "$_network" | cut -c7-8)))")"
+		_m6="$(printf '%02x' "$((0x$_n5 ^ 0x$(printf '%s' "$_network" | cut -c5-6)))")"
+		_mac="02:$_m2:$_m3:$_m4:$_m5:$_m6"
+	fi
+
+	printf '%s\t%s\t%s\n' "$_network" "$_device" "$_mac"
+}
+
+probe_neighbors()
+{
+	local _targets="$1" _tmp="/tmp/luci-zerotier-nud.$" _count=0
+	local _node _ip _info _network _device _mac _ipv6 _accepted _entry _state
+	[ -n "$_targets" ] || { json_error "No neighbor targets supplied"; return 1; }
+	mkdir -p "$_tmp" || { json_error "Unable to create NUD workspace"; return 1; }
+	: > "$_tmp/results"
+
+	while IFS="$(printf '\t')" read -r _node _ip; do
+		[ -n "$_node$_ip" ] || continue
+		_count=$((_count + 1))
+		[ "$_count" -le 16 ] || { rm -rf "$_tmp"; json_error "Maximum 16 NUD targets"; return 1; }
+		case "$_node" in
+			??????????) ;;
+			*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;;
+		esac
+		case "$_node" in *[!0-9a-fA-F]*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;; esac
+		case "$_ip" in
+			*[!0-9A-Fa-f:.]*) rm -rf "$_tmp"; json_error "Invalid IP address"; return 1 ;;
+			*:* ) [ "${#_ip}" -le 45 ] || { rm -rf "$_tmp"; json_error "Invalid IPv6 address"; return 1; }; _ipv6=1 ;;
+			*) printf '%s\n' "$_ip" | awk -F. 'NF != 4 { exit 1 } { for (i=1;i<=4;i++) if ($i !~ /^[0-9]+$/ || $i+0 > 255) exit 1 }' || { rm -rf "$_tmp"; json_error "Invalid IPv4 address"; return 1; }; _ipv6=0 ;;
+		esac
+		peer_ip_is_known "$_node" "$_ip" || { rm -rf "$_tmp"; json_error "Peer address is not known"; return 1; }
+		_info="$(peer_probe_info "$_node" "$_ip")" || { rm -rf "$_tmp"; json_error "Unable to resolve ZeroTier network interface and MAC"; return 1; }
+		IFS="$(printf '\t')" read -r _network _device _mac <<EOF
+$_info
+EOF
+		printf '%s\t%s\t%s\t%s\t%s\n' "$_node" "$_ip" "$_device" "$_mac" "$_ipv6" >> "$_tmp/results"
+	done <<EOF
+$_targets
+EOF
+
+	[ "$_count" -gt 0 ] || { rm -rf "$_tmp"; json_error "No valid NUD targets supplied"; return 1; }
+
+	while IFS="$(printf '\t')" read -r _node _ip _device _mac _ipv6; do
+		if [ "$_ipv6" = "1" ]; then
+			ip -6 neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null
+		else
+			ip neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null
+		fi
+		[ "$?" -eq 0 ] && _accepted=1 || _accepted=0
+		printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_node" "$_ip" "$_device" "$_mac" "$_ipv6" "$_accepted" >> "$_tmp/accepted"
+	done < "$_tmp/results"
+
+	sleep 2
+	json_init
+	json_add_object "zerotier"
+	json_add_array "results"
+	while IFS="$(printf '\t')" read -r _node _ip _device _mac _ipv6 _accepted; do
+		if [ "$_ipv6" = "1" ]; then
+			_entry="$(ip -6 neigh show to "$_ip" dev "$_device" 2>/dev/null)"
+		else
+			_entry="$(ip neigh show to "$_ip" dev "$_device" 2>/dev/null)"
+		fi
+		_state="$(printf '%s\n' "$_entry" | awk '{ for (i=1;i<=NF;i++) if ($i ~ /^(REACHABLE|STALE|DELAY|PROBE|INCOMPLETE|FAILED|PERMANENT|NOARP)$/) state=$i } END { print state }')"
+		json_add_object ""
+		json_add_string "node" "$_node"
+		json_add_string "ip" "$_ip"
+		json_add_string "device" "$_device"
+		json_add_string "mac" "$_mac"
+		json_add_string "state" "${_state:-UNKNOWN}"
+		json_add_boolean "accepted" "$_accepted"
+		json_close_object
+	done < "$_tmp/accepted"
+	json_close_array
+	json_close_object
+	json_dump
+	json_cleanup
+	rm -rf "$_tmp"
+}
+
 ping_peers()
 {
 	local _targets="$1" _tmp="/tmp/luci-zerotier-ping.$$" _count=0 _running=0
@@ -1010,8 +1149,6 @@ get_peers()
 	fi
 
 	local _dump
-	rm -f /etc/zerotier-luci/known-peers.tsv /etc/zerotier-known-peers.tsv
-	rmdir /etc/zerotier-luci 2>/dev/null
 	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)"
 	if [ $? -ne 0 -o -z "$_dump" ]; then
 		json_error "Failed to get ZeroTier peer list"
@@ -1154,6 +1291,10 @@ case "$1" in
 		json_add_string "targets" "targets"
 		json_close_object
 
+		json_add_object "probeNeighbors"
+		json_add_string "targets" "targets"
+		json_close_object
+
 		json_add_object "setPeerAlias"
 		json_add_string "node" "node"
 		json_add_string "alias" "alias"
@@ -1220,6 +1361,14 @@ case "$1" in
 				json_get_var targets targets
 				json_cleanup
 				ping_peers "$targets"
+				;;
+			probeNeighbors)
+				read -r input
+				json_load "$input"
+				targets=''
+				json_get_var targets targets
+				json_cleanup
+				probe_neighbors "$targets"
 				;;
 			setPeerAlias)
 				read -r input
