@@ -116,6 +116,13 @@ const callPingPeer = rpc.declare({
 	expect: { '': {} }
 });
 
+const callPingPeers = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'pingPeers',
+	params: [ 'targets' ],
+	expect: { '': {} }
+});
+
 const callSetPeerAlias = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'setPeerAlias',
@@ -1171,18 +1178,33 @@ return view.extend({
 		const note = E('div', { class: 'cbi-map-descr' }, [
 			_('Known ZeroTier peers are shown separately from joined networks. They are local VL1 observations, not confirmed network members.'),
 			' ',
-			_('Known observed IPv4 and IPv6 addresses are shown in green. Click an address to run 4 pings; the result shows replies and average latency. Click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
+			_('Known observed IPv4 and IPv6 addresses are shown in green. Use Check to test known peer addresses and show replies and average latency. Click an address to test it individually, or click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
 		]);
+		const checkButton = E('button', {
+			class: 'btn cbi-button cbi-button-action',
+			type: 'button',
+			style: 'align-self:center',
+			click: function() {
+				checkButton.disabled = true;
+				self.checkDevices().finally(function() {
+					checkButton.disabled = false;
+				});
+			}
+		}, _('Check'));
 		const manageButton = E('button', {
 			class: 'btn cbi-button cbi-button-action',
-			style: 'justify-self:center;align-self:center',
+			type: 'button',
+			style: 'align-self:center;margin-left:auto',
 			click: function() { self.showDevicesManager(networkList, deviceList); }
 		}, _('Manage configured devices'));
+		const deviceActions = E('div', {
+			style: 'display:flex;align-items:center;justify-content:space-between;gap:0.5em;width:100%'
+		}, [ checkButton, manageButton ]);
 		const columnHeaders = E('div', {
 			style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:' + (L.columnGap / width * 100) + '%;padding:0 ' + (L.outerGap / width * 100) + '%;width:100%;box-sizing:border-box;align-items:center;margin-bottom:0.1em'
 		}, [
 			E('div', { style: 'text-align:center;font-size:' + (titleFont + L.columnHeaderFontIncrease) + 'px;font-weight:600' }, _('Joined networks')),
-			manageButton,
+			deviceActions,
 			E('div', { style: 'text-align:center;font-size:' + (titleFont + L.columnHeaderFontIncrease) + 'px;font-weight:600' }, _('Known peers'))
 		]);
 		const topologyFrame = E('div', {
@@ -1197,6 +1219,80 @@ return view.extend({
 			const data = this._topologyData;
 			container.replaceChildren(this.renderTopology(data.networks, data.peers, data.node, data.devices));
 		}
+	},
+
+	checkDevices() {
+		const data = this._topologyData || {};
+		const peers = Array.isArray(data.peers) ? data.peers : [];
+		const devices = Array.isArray(data.devices) ? data.devices : [];
+		const targets = [];
+		const seen = {};
+
+		function addTarget(node, address) {
+			const ip = String(address || '').replace(/\\/[0-9]+$/, '').trim();
+			if (!/^[0-9a-fA-F:.]+$/.test(ip) || ip.length > 45)
+				return;
+			if (ip.indexOf(':') >= 0 && /^fe[89ab][0-9a-f]:/i.test(ip))
+				return;
+			const key = node + '|' + ip;
+			if (seen[key] || targets.length >= 16)
+				return;
+			seen[key] = true;
+			targets.push(node + '\\t' + ip);
+		}
+
+		peers.forEach(function(peer) {
+			const node = String(peer.address || '').trim();
+			if (!/^[0-9a-fA-F]{10}$/.test(node))
+				return;
+			String(peer.ip_address || '').split(',').forEach(function(entry) {
+				const match = entry.match(/^\\s*([0-9a-fA-F:.]+)(?:\\/[0-9]+)?\\s*\\[/);
+				if (match)
+					addTarget(node, match[1]);
+			});
+			const member = devices.find(function(device) {
+				return String(device.id || '').toLowerCase() === node.toLowerCase();
+			});
+			if (member) {
+				addTarget(node, member.ipv4);
+				addTarget(node, member.ipv6);
+			}
+		});
+
+		if (!targets.length) {
+			ui.addNotification(null, E('p', {}, _('No peer IP addresses are available to check.')), 'info');
+			return Promise.resolve();
+		}
+
+		const pingResults = this._pingResults || (this._pingResults = {});
+		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
+		targets.forEach(function(target) {
+			const parts = target.split('\\t');
+			pingInFlight[parts[0] + '|' + parts[1]] = true;
+		});
+		this.redrawTopology();
+
+		return callPingPeers(targets.join('\\n')).then(L.bind(function(res) {
+			const result = res?.zerotier || res || {};
+			if (result.error || result.result === 0)
+				throw new Error(result.error || _('Device check failed'));
+			const results = Array.isArray(result.results) ? result.results : [];
+			results.forEach(function(item) {
+				const key = item.node + '|' + item.ip;
+				pingResults[key] = {
+					received: Number(item.received) || 0,
+					avg: Number(item.avg_ms) || 0
+				};
+			});
+		}, this)).catch(function(err) {
+			ui.addNotification(null, E('p', {}, _('Device check failed: %s').format(err.message || err)), 'error');
+		}).finally(L.bind(function() {
+			targets.forEach(function(target) {
+				const parts = target.split('\\t');
+				delete pingInFlight[parts[0] + '|' + parts[1]];
+			});
+			this.redrawTopology();
+		}, this));
 	},
 
 	refreshTopology() {

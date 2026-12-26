@@ -744,10 +744,10 @@ peer_ip_is_known()
 			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\\.device_\\([0-9][0-9][0-9]\\)_id=.*/\\1/p' | sort -u)"
 			while IFS= read -r _idx; do
 				[ -n "$_idx" ] || continue
-				_id="$(uci -q get "$CONFIG.$_section.device_\${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
+				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
 				[ "$_id" = "$_node" ] || continue
-				_member_ipv4="$(uci -q get "$CONFIG.$_section.device_\${_idx}_ipv4" 2>/dev/null)"
-				_member_ipv6="$(uci -q get "$CONFIG.$_section.device_\${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f')"
+				_member_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
+				_member_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f')"
 				if [ "$_ip_lc" = "$_member_ipv4" ] || [ "$_ip_lc" = "$_member_ipv6" ]; then
 					_known=1
 					break
@@ -781,7 +781,7 @@ ping_peers()
 		case "$_node" in *[!0-9a-fA-F]*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;; esac
 		case "$_ip" in
 			*[!0-9A-Fa-f:.]*) rm -rf "$_tmp"; json_error "Invalid IP address"; return 1 ;;
-			*:* ) [ "\${#_ip}" -le 45 ] || { rm -rf "$_tmp"; json_error "Invalid IPv6 address"; return 1; }; _ipv6=1 ;;
+			*:* ) [ "${#_ip}" -le 45 ] || { rm -rf "$_tmp"; json_error "Invalid IPv6 address"; return 1; }; _ipv6=1 ;;
 			*)
 				printf '%s\n' "$_ip" | awk -F. '
 					NF != 4 { valid = 0; exit }
@@ -848,7 +848,7 @@ EOF
 			case "$_avg" in *[!0-9.]*|'') _avg="" ;; esac
 			printf '%s\t%s\n' "$_received" "$_avg" > "$_file"
 		) &
-		_pids="\${_pids:+$_pids }$!"
+		_pids="${_pids:+$_pids }$!"
 		_running=$((_running + 1))
 		if [ "$_running" -ge 4 ]; then
 			for _pid in $_pids; do wait "$_pid"; done
