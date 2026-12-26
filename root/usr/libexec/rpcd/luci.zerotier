@@ -1207,21 +1207,27 @@ record_peer_events()
 			??????????) ;;
 			*) _index=$((_index + 1)); continue ;;
 		esac
+		_alias="$(peer_alias_get "$_address")"
+		if [ -n "$_alias" ]; then
+			_node="$_alias {$_address}"
+		else
+			_node="$_address"
+		fi
 		printf '%s\t%s\t%s\n' "$_address" "$_link" "$_active" >> "$_new"
 		if [ -f "$_state" ]; then
 			_old="$(awk -F '\t' -v n="$_address" '$1 == n { print $2 "\t" $3; exit }' "$_state")"
 			if [ -z "$_old" ]; then
-				printf '%s\tPeer %s appeared in listpeers\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_address" >> "$_log"
+				printf '%s\tPeer %s appeared in listpeers\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_node" >> "$_log"
 			else
 				IFS="$(printf '\t')" read -r _old_link _old_active <<EOF
 $_old
 EOF
-				[ "$_old_link" = "$_link" ] || printf '%s\tPeer %s link changed: %s -> %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_address" "$_old_link" "$_link" >> "$_log"
+				[ "$_old_link" = "$_link" ] || printf '%s\tPeer %s link changed: %s -> %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_node" "$_old_link" "$_link" >> "$_log"
 				if [ "$_old_active" != "$_active" ]; then
 					if [ "$_active" = "1" ]; then
-						_line="Peer $_address active path restored"
+						_line="Peer $_node active path restored"
 					else
-						_line="Peer $_address active path lost"
+						_line="Peer $_node active path lost"
 					fi
 					printf '%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_line" >> "$_log"
 				fi
@@ -1250,19 +1256,55 @@ EOF
 				}
 			' "$_logtmp" |
 			while IFS= read -r _line; do
-				printf 'SYSLOG\t%s\n' "$_line" >> "$_log"
+				_event="$(printf '%s\n' "$_line" | awk '{
+					month[$1] = "01"; month["Jan"] = "01"; month["Feb"] = "02"; month["Mar"] = "03"
+					month["Apr"] = "04"; month["May"] = "05"; month["Jun"] = "06"
+					month["Jul"] = "07"; month["Aug"] = "08"; month["Sep"] = "09"
+					month["Oct"] = "10"; month["Nov"] = "11"; month["Dec"] = "12"
+					if ($1 ~ /^[A-Z][a-z][a-z]$/ && $2 in month) {
+						printf "%s-%s-%02d %s", $5, month[$2], $3, $4
+						for (i = 6; i <= NF; i++) printf " %s", $i
+					} else if ($1 in month && $2 ~ /^[0-9]+$/) {
+						year = strftime("%Y")
+						printf "%s-%s-%02d %s", year, month[$1], $2, $3
+						for (i = 4; i <= NF; i++) printf " %s", $i
+					} else {
+						printf "%s", $0
+					}
+				}')"
+				if ! awk -v line="$_event" '$0 == line { found = 1 } END { exit !found }' "$_log" 2>/dev/null; then
+					printf '%s\n' "$_event" >> "$_log"
+				fi
 			done
 		else
 			tail -n 30 "$_logtmp" |
 			while IFS= read -r _line; do
-				printf 'SYSLOG\t%s\n' "$_line" >> "$_log"
+				_event="$(printf '%s\n' "$_line" | awk '{
+					month[$1] = "01"; month["Jan"] = "01"; month["Feb"] = "02"; month["Mar"] = "03"
+					month["Apr"] = "04"; month["May"] = "05"; month["Jun"] = "06"
+					month["Jul"] = "07"; month["Aug"] = "08"; month["Sep"] = "09"
+					month["Oct"] = "10"; month["Nov"] = "11"; month["Dec"] = "12"
+					if ($1 ~ /^[A-Z][a-z][a-z]$/ && $2 in month) {
+						printf "%s-%s-%02d %s", $5, month[$2], $3, $4
+						for (i = 6; i <= NF; i++) printf " %s", $i
+					} else if ($1 in month && $2 ~ /^[0-9]+$/) {
+						year = strftime("%Y")
+						printf "%s-%s-%02d %s", year, month[$1], $2, $3
+						for (i = 4; i <= NF; i++) printf " %s", $i
+					} else {
+						printf "%s", $0
+					}
+				}')"
+				if ! awk -v line="$_event" '$0 == line { found = 1 } END { exit !found }' "$_log" 2>/dev/null; then
+					printf '%s\n' "$_event" >> "$_log"
+				fi
 			done
 		fi
 		tail -n 1 "$_logtmp" > "$_dir/logread.last"
 	fi
 	rm -f "$_logtmp"
 	if [ -f "$_log" ]; then
-		tail -n 1000 "$_log" > "$_logtrim" && mv "$_logtrim" "$_log"
+		awk '!seen[$0]++' "$_log" | tail -n 1000 > "$_logtrim" && mv "$_logtrim" "$_log"
 	fi
 )
 
