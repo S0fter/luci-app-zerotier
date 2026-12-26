@@ -230,7 +230,7 @@ jobs:
 
           upstream_makefile="$(mktemp)"
           trap 'rm -f "$upstream_makefile"' EXIT
-          curl -fsSL https://raw.githubusercontent.com/Ser9ei/luci-app-zerotier/master/Makefile -o "$upstream_makefile"
+          curl --fail --show-error --silent --location --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 60 https://raw.githubusercontent.com/Ser9ei/luci-app-zerotier/master/Makefile -o "$upstream_makefile"
 
           upstream_version="$(awk -F ':=' '$1 ~ /^PKG_VERSION[[:space:]]*$/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$upstream_makefile")"
           upstream_release="$(awk -F ':=' '$1 ~ /^PKG_RELEASE[[:space:]]*$/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$upstream_makefile")"
