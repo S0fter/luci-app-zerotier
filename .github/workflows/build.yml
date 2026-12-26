@@ -311,7 +311,11 @@ jobs:
               case "$base" in
                 "${PKG_NAME}"*|"luci-i18n-${I18N_PREFIX}"*)
                   if [[ "$base" == "${PKG_NAME}"* ]]; then
-                    out="${PKG_NAME}-${PKG_VERSION}-${REL}.${ext}"
+                    if [[ "${ext}" == "ipk" && "${GITHUB_REF}" == "refs/heads/master" ]]; then
+                      out="${PKG_NAME}-${PKG_VERSION}-${REL}_all.${ext}"
+                    else
+                      out="${PKG_NAME}-${PKG_VERSION}-${REL}.${ext}"
+                    fi
                   else
                     out="${base%.*}.${ext}"
                   fi
