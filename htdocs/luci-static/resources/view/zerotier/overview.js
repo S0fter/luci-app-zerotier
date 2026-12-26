@@ -879,8 +879,8 @@ return view.extend({
 				'var(--text-color-medium, currentColor)';
 			const peerChecks = card.peerId ? cardChecks[card.peerId] : null;
 			const checkRunning = peerChecks && (peerChecks.ping === 'running' || peerChecks.nud === 'running' ||
-				peerChecks.nud === 'PROBE' || peerChecks.nud === 'INCOMPLETE');
-			const checkFailed = peerChecks && (peerChecks.nud === 'FAILED' || peerChecks.ping === false);
+				peerChecks.nud === 'PROBE' || peerChecks.nud === 'INCOMPLETE' || peerChecks.nud === 'UNKNOWN');
+			const checkFailed = peerChecks && (peerChecks.nud === 'FAILED' || peerChecks.nud === 'ERROR' || peerChecks.ping === false);
 			const checkPassed = peerChecks && (peerChecks.nud === 'REACHABLE' || peerChecks.nud === 'STALE' ||
 				peerChecks.nud === 'DELAY' || peerChecks.ping === true);
 			const cardFill = checkRunning ? 'var(--warn-color-low, rgba(197,139,34,0.16))' :
@@ -1326,7 +1326,7 @@ return view.extend({
 			const results = Array.isArray(result.results) ? result.results : [];
 			results.forEach(function(item) {
 				checks[item.node] = checks[item.node] || {};
-				checks[item.node].nud = item.state || (item.accepted ? 'PROBE' : 'FAILED');
+				checks[item.node].nud = item.accepted ? (item.state || 'PROBE') : 'ERROR';
 			});
 		}, this)).catch(function(err) {
 			ui.addNotification(null, E('p', {}, _('Device check failed: %s').format(err.message || err)), 'error');

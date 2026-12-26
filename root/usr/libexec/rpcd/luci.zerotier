@@ -898,6 +898,7 @@ EOF
 			_entry="$(ip neigh show to "$_ip" dev "$_device" 2>/dev/null)"
 		fi
 		_state="$(printf '%s\n' "$_entry" | awk '{ for (i=1;i<=NF;i++) if ($i ~ /^(REACHABLE|STALE|DELAY|PROBE|INCOMPLETE|FAILED|PERMANENT|NOARP)$/) state=$i } END { print state }')"
+		[ "$_accepted" = "1" ] || _state="ERROR"
 		json_add_object ""
 		json_add_string "node" "$_node"
 		json_add_string "ip" "$_ip"
