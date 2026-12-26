@@ -1156,6 +1156,110 @@ EOF
 	json_cleanup
 }
 
+
+record_peer_events()
+(
+	. /usr/share/libubox/jshn.sh
+	local _dir="/tmp/luci-app-zerotier" _log="$_dir/events.log"
+	local _state="$_dir/peer-state.tsv" _new="$_dir/peer-state.$"
+	local _dump="$1" _index=1 _address _tunneled _link _active _preferred
+	local _old _node _line _last _logtmp="$_dir/logread.$"
+	mkdir -p "$_dir" || exit 0
+	: > "$_new"
+	json_init
+	json_load "{\"peers\":$_dump}" || exit 0
+	json_select peers || exit 0
+	while json_is_a "$_index" object; do
+		json_select "$_index"
+		json_get_vars address tunneled
+		case "$tunneled" in 1|true) _link="RELAY" ;; 0|false) _link="DIRECT" ;; *) _link="UNKNOWN" ;; esac
+		_active=0
+		if json_select paths; then
+			local _path_index=1
+			while json_is_a "$_path_index" object; do
+				json_select "$_path_index"
+				json_get_vars preferred active
+				if [ "$preferred" = "1" ]; then
+					case "$active" in 1|true) _active=1 ;; esac
+					json_select ..
+					break
+				fi
+				json_select ..
+				_path_index=$((_path_index + 1))
+			done
+			json_select ..
+		fi
+		json_select ..
+		case "$_address" in
+			??????????) ;;
+			*) _index=$((_index + 1)); continue ;;
+		esac
+		printf '%s\t%s\t%s\n' "$_address" "$_link" "$_active" >> "$_new"
+		if [ -f "$_state" ]; then
+			_old="$(awk -F '\t' -v n="$_address" '$1 == n { print $2 "\t" $3; exit }' "$_state")"
+			if [ -z "$_old" ]; then
+				printf '%s\tPeer %s appeared in listpeers\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_address" >> "$_log"
+			else
+				IFS="$(printf '\t')" read -r _old_link _old_active <<EOF
+$_old
+EOF
+				[ "$_old_link" = "$_link" ] || printf '%s\tPeer %s link changed: %s -> %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_address" "$_old_link" "$_link" >> "$_log"
+				[ "$_old_active" = "$_active" ] || {
+					if [ "$_active" = "1" ]; then
+						_line="Peer $_address active path restored"
+					else
+						_line="Peer $_address active path lost"
+					fi
+					printf '%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_line" >> "$_log"
+				}
+			fi
+		fi
+		_index=$((_index + 1))
+	done
+	if [ -f "$_state" ]; then
+		while IFS="$(printf '\t')" read -r _node _link _active; do
+			grep -q "^$_node$(printf '\t')" "$_new" || printf '%s\tPeer %s no longer reported by listpeers\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_node" >> "$_log"
+		done < "$_state"
+	fi
+	mv "$_new" "$_state"
+
+	_last="$(cat "$_dir/logread.last" 2>/dev/null)"
+	logread 2>/dev/null | grep -Ei 'zerotier|zt' | grep -Evi 'due to|http' > "$_logtmp"
+	if [ -n "$_last" ]; then
+		awk -v last="$_last" '$0 == last { found=1; next } found { print }' "$_logtmp" |
+		while IFS= read -r _line; do
+			printf '%s\tlogread: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_line" >> "$_log"
+		done
+	else
+		tail -n 30 "$_logtmp" |
+		while IFS= read -r _line; do
+			printf '%s\tlogread: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_line" >> "$_log"
+		done
+	fi
+	tail -n 1 "$_logtmp" > "$_dir/logread.last"
+	rm -f "$_logtmp"
+	if [ -f "$_log" ]; then
+		tail -n 1000 "$_log" > "$_log.$" && mv "$_log.$" "$_log"
+	fi
+)
+
+get_events()
+{
+	local _line
+	json_init
+	json_add_object "zerotier"
+	json_add_array "events"
+	if [ -f /tmp/luci-app-zerotier/events.log ]; then
+		while IFS= read -r _line; do
+			json_add_string "" "$_line"
+		done < /tmp/luci-app-zerotier/events.log
+	fi
+	json_close_array
+	json_close_object
+	json_dump
+	json_cleanup
+}
+
 get_peers()
 {
 	if ! is_executable "$ZEROTIER_CLI"; then
@@ -1172,6 +1276,7 @@ get_peers()
 	fi
 
 	collect_current_peers "$_dump"
+	record_peer_events "$_dump"
 
 	json_set_namespace "input"
 	json_init
@@ -1286,6 +1391,9 @@ case "$1" in
 		json_add_object "getPeers"
 		json_close_object
 
+		json_add_object "getEvents"
+		json_close_object
+
 		json_add_object "getDevices"
 		json_close_object
 
@@ -1343,6 +1451,9 @@ case "$1" in
 				;;
 			getPeers)
 				get_peers
+				;;
+			getEvents)
+				get_events
 				;;
 			getDevices)
 				get_devices
