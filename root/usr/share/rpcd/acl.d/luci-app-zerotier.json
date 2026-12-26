@@ -10,6 +10,7 @@
 					"getNetworks",
 					"getPeers",
 					"getEvents",
+					"clearEvents",
 					"getDevices",
 					"setDevice",
 					"pingPeer",
@@ -25,6 +26,7 @@
 		"write": {
 			"ubus": {
 				"luci.zerotier": [
+					"clearEvents",
 					"setInitAction",
 					"setPeerAlias",
 					"setDevice"
