@@ -432,6 +432,7 @@ return view.extend({
 				const content = this.renderPeers(data);
 				container.replaceChildren(content);
 			}
+		}, this));
 		}, this)).catch(L.bind(function(err) {
 			if (!this._peerErrLogged) {
 				this._peerErrLogged = true;
