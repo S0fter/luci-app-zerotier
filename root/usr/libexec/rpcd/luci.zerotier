@@ -1167,7 +1167,7 @@ record_peer_events()
 	local _lock="$_dir/events.lock" _logtmp="$_dir/logread.new"
 	local _logtrim="$_dir/events.trim"
 	local _dump="$1" _index=1 _address _tunneled _link _active
-	local _old _node _alias _line _last _path_index _year
+	local _old _node _alias _line _last _path_index _year _zt_ifaces
 	mkdir -p "$_dir" || exit 0
 	mkdir "$_lock" 2>/dev/null || exit 0
 	trap 'rm -rf "$_lock"' EXIT HUP INT TERM
@@ -1248,7 +1248,23 @@ EOF
 
 	_last="$(cat "$_dir/logread.last" 2>/dev/null)"
 	_year="$(date '+%Y')"
-	logread 2>/dev/null | grep -Ei 'zerotier|iface' | grep -Evi 'due to|login on' > "$_logtmp"
+	_zt_ifaces="$(known_peers_network_pairs | awk -F '\\t' 'NF > 1 && $2 ~ /^[A-Za-z0-9_.-]+$/ && !seen[$2]++ { printf "%s%s", sep, $2; sep = "\\n" }')"
+	logread 2>/dev/null | awk -v ifaces="$_zt_ifaces" '
+		BEGIN { count = split(ifaces, iface, "\\n") }
+		{
+			line = tolower($0)
+			if (line ~ /zerotier/) {
+				print
+				next
+			}
+			for (i = 1; i <= count; i++) {
+				if (iface[i] != "" && index(line, tolower(iface[i]))) {
+					print
+					break
+				}
+			}
+		}
+	' | grep -Evi 'due to|login on' > "$_logtmp"
 	if [ -s "$_logtmp" ]; then
 		if [ -n "$_last" ]; then
 			awk -v last="$_last" '
