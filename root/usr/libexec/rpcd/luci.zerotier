@@ -1252,7 +1252,7 @@ EOF
 	if [ -s "$_logtmp" ]; then
 		if [ -n "$_last" ]; then
 			awk -v last="$_last" '
-				{ lines[NR] = $0; if ($0 == last) last_nr = NR }
+				{ lines[NR] = $0; if ($0 == last && !last_nr) last_nr = NR }
 				END {
 					if (last_nr)
 						for (i = last_nr + 1; i <= NR; i++)
@@ -1269,7 +1269,6 @@ EOF
 						printf "%s-%s-%02d %s", $5, month[$2], $3, $4
 						for (i = 6; i <= NF; i++) printf " %s", $i
 					} else if ($1 in month && $2 ~ /^[0-9]+$/) {
-						year = year
 						printf "%s-%s-%02d %s", year, month[$1], $2, $3
 						for (i = 4; i <= NF; i++) printf " %s", $i
 					} else {
@@ -1292,7 +1291,6 @@ EOF
 						printf "%s-%s-%02d %s", $5, month[$2], $3, $4
 						for (i = 6; i <= NF; i++) printf " %s", $i
 					} else if ($1 in month && $2 ~ /^[0-9]+$/) {
-						year = year
 						printf "%s-%s-%02d %s", year, month[$1], $2, $3
 						for (i = 4; i <= NF; i++) printf " %s", $i
 					} else {
