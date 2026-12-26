@@ -9,6 +9,7 @@
 					"getInitStatus",
 					"getNetworks",
 					"getPeers",
+					"getEvents",
 					"getDevices",
 					"setDevice",
 					"pingPeer",
