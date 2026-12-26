@@ -422,9 +422,13 @@ return view.extend({
 				this._peerEvents = (Array.isArray(eventList) ? eventList : []).slice().reverse().map(function(line) {
 					const value = String(line || '');
 					const split = value.indexOf('\t');
+					const time = split >= 0 ? value.slice(0, split) : '';
+					let text = split >= 0 ? value.slice(split + 1) : value;
+					if (text.indexOf('logread: ') === 0)
+						text = text.slice(9);
 					return {
-						time: split >= 0 ? value.slice(0, split) : '',
-						text: split >= 0 ? value.slice(split + 1) : value
+						time: time === 'SYSLOG' ? '' : time,
+						text: text
 					};
 				});
 				this.refreshEvents();
@@ -451,9 +455,9 @@ return view.extend({
 			]);
 		});
 		const content = events.length ? E('table', { class: 'table' }, rows) :
-			E('div', { style: 'padding:0.75em' }, _('No peer changes observed yet.'));
+			E('div', { style: 'padding:0.75em' }, _('No events recorded yet.'));
 		return E('div', {}, [
-			E('h3', {}, _('Recent peer events')),
+			E('h3', {}, _('Recent events')),
 			E('div', { class: 'cbi-map-descr' },
 				_('Peer link/path changes and ZeroTier-related system messages recorded on this router.')),
 			E('div', {
@@ -878,8 +882,7 @@ return view.extend({
 				return result;
 			}, {});
 			const checkRunning = peerCheckItems.some(function(item) {
-				return item.ping === 'running' || item.nud === 'running' ||
-					item.nud === 'PROBE' || item.nud === 'INCOMPLETE' || item.nud === 'UNKNOWN';
+				return item.ping === 'running' || item.nud === 'running';
 			});
 			const checkFailed = peerCheckItems.some(function(item) {
 				return item.nud === 'FAILED' || item.nud === 'ERROR' || item.ping === false;
@@ -1098,6 +1101,15 @@ return view.extend({
 				}, detailLineHeight);
 				detailY += detailLineHeight;
 			});
+			if (isLocal && card.version) {
+				group.appendChild(svgElement('text', {
+					x: card.x + card.width - L.pingStatsRightOffset,
+					y: card.y + card.height - 8,
+					fill: 'var(--text-color-medium, currentColor)',
+					'font-size': detailFont - 2,
+					'text-anchor': 'end'
+				}, 'ZT: ' + card.version));
+			}
 			(card.detailRows || []).forEach(function(row) {
 				const lines = Array.isArray(row) ? row : row.lines;
 				const fontSize = !Array.isArray(row) && row.path ? detailFont - L.pathFontSizeReduction :
@@ -1154,10 +1166,10 @@ return view.extend({
 			});
 		});
 		const localTitleLines = wrapText(_('Me') + '  {' + nodeId + '}', L.localTitleMaxChars);
-		const localDetailRows = [{ lines: [ _('ZeroTier') ], active: true }];
+		const localDetailRows = [];
 		const localHeight = Math.max(density === 'comfortable' ? L.localCardMinHeightComfortable : L.localCardMinHeightCompact,
 			L.cardBaseHeight + localTitleLines.length * titleLineHeight +
-			(localAddresses.length + localDetailRows.reduce(function(total, row) { return total + row.lines.length; }, 0)) * detailLineHeight);
+			localAddresses.length * detailLineHeight);
 		const localCard = {
 			x: centerX, y: 0, width: nodeWidth, height: localHeight,
 			titleLines: localTitleLines,
@@ -1322,6 +1334,8 @@ return view.extend({
 			const parts = target.split('\t');
 			const key = parts[0] + '|' + parts[1];
 			checks[key] = checks[key] || {};
+			delete checks[key].ping;
+			delete pingInFlight[key];
 			checks[key].nud = 'running';
 		});
 		this.redrawTopology();
@@ -1405,8 +1419,10 @@ return view.extend({
 		targets.forEach(function(target) {
 			const parts = target.split('\t');
 			pingInFlight[parts[0] + '|' + parts[1]] = true;
-			checks[parts[0] + '|' + parts[1]] = checks[parts[0] + '|' + parts[1]] || {};
-			checks[parts[0] + '|' + parts[1]].ping = 'running';
+			const key = parts[0] + '|' + parts[1];
+			checks[key] = checks[key] || {};
+			delete checks[key].nud;
+			checks[key].ping = 'running';
 		});
 		this.redrawTopology();
 
