@@ -1160,7 +1160,8 @@ EOF
 record_peer_events()
 (
 	. /usr/share/libubox/jshn.sh
-	local _dir="/tmp/luci-app-zerotier" _log="$_dir/events.log"
+	local _dir="/tmp/luci-app-zerotier"
+	local _log="$_dir/events.log"
 	local _state="$_dir/peer-state.tsv" _new="$_dir/peer-state.$"
 	local _dump="$1" _index=1 _address _tunneled _link _active
 	local _old _node _line _last _logtmp="$_dir/logread.$"
