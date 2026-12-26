@@ -421,7 +421,7 @@ return view.extend({
 				const eventList = eventRes?.zerotier?.events;
 				this._peerEvents = (Array.isArray(eventList) ? eventList : []).slice().reverse().map(function(line) {
 					const value = String(line || '');
-					const split = value.indexOf('\\t');
+					const split = value.indexOf('\t');
 					return {
 						time: split >= 0 ? value.slice(0, split) : '',
 						text: split >= 0 ? value.slice(split + 1) : value
