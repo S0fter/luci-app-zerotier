@@ -460,7 +460,7 @@ return view.extend({
 		const events = this._peerEvents || [];
 		const rows = events.map(function(event) {
 			return E('tr', { class: 'tr' }, [
-				E('td', { class: 'td left', style: 'white-space:nowrap;width:7em' }, event.time),
+				E('td', { class: 'td left', style: 'white-space:nowrap;width:12em' }, event.time),
 				E('td', { class: 'td left' }, event.text)
 			]);
 		});
