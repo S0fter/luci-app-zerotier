@@ -419,20 +419,28 @@ return view.extend({
 			this._lastPeers = data;
 			return callGetEvents().then(L.bind(function(eventRes) {
 				const eventList = eventRes?.zerotier?.events;
+				const eventSeen = {};
 				this._peerEvents = (Array.isArray(eventList) ? eventList : []).slice().reverse().map(function(line) {
 					const value = String(line || '');
 					const split = value.indexOf('\t');
 					let time = split >= 0 ? value.slice(0, split) : '';
 					let text = split >= 0 ? value.slice(split + 1) : value;
-					if (text.indexOf('logread: ') === 0) {
-						time = '';
-						text = text.slice(9);
+					if (time === 'SYSLOG' || text.indexOf('logread: ') === 0) {
+						if (text.indexOf('logread: ') === 0)
+							text = text.slice(9);
+						const match = text.match(/^(?:[A-Za-z]{3} )?([A-Za-z]{3}) ([0-9]{1,2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) ([0-9]{4}) (.*)$/);
+						if (match) {
+							const months = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
+							time = match[4] + '-' + (months[match[1]] || '01') + '-' + match[2].padStart(2, '0') + ' ' + match[3];
+							text = match[5];
+						}
 					}
-					return {
-						time: time === 'SYSLOG' ? '' : time,
-						text: text
-					};
-				});
+					const key = time + '\t' + text;
+					if (eventSeen[key])
+						return null;
+					eventSeen[key] = true;
+					return { time: time, text: text };
+				}).filter(Boolean);
 				this.refreshEvents();
 			if (container.offsetParent !== null) {
 				const content = this.renderPeers(data);
@@ -1064,8 +1072,9 @@ return view.extend({
 							}).catch(function(err) {
 								pingResults[key] = { received: 0, error: true, message: String(err.message || err) };
 							}).finally(function() {
-													self.redrawTopology();
-							});
+				delete pingInFlight[key];
+				self.redrawTopology();
+			});
 						});
 						addressText.appendChild(span);
 					});
