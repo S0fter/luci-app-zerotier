@@ -872,11 +872,18 @@ EOF
 
 	while IFS="$(printf '\t')" read -r _node _ip _device _mac _ipv6; do
 		if [ "$_ipv6" = "1" ]; then
-			ip -6 neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null
+			if ip -6 neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null; then
+				_accepted=1
+			else
+				_accepted=0
+			fi
 		else
-			ip neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null
+			if ip neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null; then
+				_accepted=1
+			else
+				_accepted=0
+			fi
 		fi
-		[ "$?" -eq 0 ] && _accepted=1 || _accepted=0
 		printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_node" "$_ip" "$_device" "$_mac" "$_ipv6" "$_accepted" >> "$_tmp/accepted"
 	done < "$_tmp/results"
 
