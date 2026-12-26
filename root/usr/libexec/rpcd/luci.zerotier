@@ -1248,7 +1248,7 @@ EOF
 
 	_last="$(cat "$_dir/logread.last" 2>/dev/null)"
 	_year="$(date '+%Y')"
-	logread 2>/dev/null | grep -Ei 'zerotier|zt' | grep -Evi 'due to|http' > "$_logtmp"
+	logread 2>/dev/null | grep -Ei 'zerotier|iface' | grep -Evi 'due to|login on' > "$_logtmp"
 	if [ -s "$_logtmp" ]; then
 		if [ -n "$_last" ]; then
 			awk -v last="$_last" '
@@ -1309,6 +1309,19 @@ EOF
 		awk '!seen[$0]++' "$_log" | tail -n 1000 > "$_logtrim" && mv "$_logtrim" "$_log"
 	fi
 )
+
+clear_events()
+{
+	local _dir="/tmp/luci-app-zerotier"
+	mkdir -p "$_dir" || { json_error "Unable to access event log"; return 1; }
+	: > "$_dir/events.log" || { json_error "Unable to clear event log"; return 1; }
+	json_init
+	json_add_object "zerotier"
+	json_add_boolean "success" 1
+	json_close_object
+	json_dump
+	json_cleanup
+}
 
 get_events()
 {
@@ -1461,6 +1474,9 @@ case "$1" in
 		json_add_object "getEvents"
 		json_close_object
 
+		json_add_object "clearEvents"
+		json_close_object
+
 		json_add_object "getDevices"
 		json_close_object
 
@@ -1521,6 +1537,9 @@ case "$1" in
 				;;
 			getEvents)
 				get_events
+				;;
+			clearEvents)
+				clear_events
 				;;
 			getDevices)
 				get_devices
