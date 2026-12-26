@@ -765,7 +765,7 @@ EOF
 
 ping_peers()
 {
-	local _targets="$1" _tmp="/tmp/luci-zerotier-ping.$" _count=0 _running=0
+	local _targets="$1" _tmp="/tmp/luci-zerotier-ping.$$" _count=0 _running=0
 	local _node _ip _ipv6 _pid _pids _output _received _avg _i _file
 	[ -n "$_targets" ] || { json_error "No ping targets supplied"; return 1; }
 	mkdir -p "$_tmp" || { json_error "Unable to create ping workspace"; return 1; }
