@@ -1167,7 +1167,7 @@ record_peer_events()
 	local _lock="$_dir/events.lock" _logtmp="$_dir/logread.new"
 	local _logtrim="$_dir/events.trim"
 	local _dump="$1" _index=1 _address _tunneled _link _active
-	local _old _node _line _last _path_index
+	local _old _node _alias _line _last _path_index _year
 	mkdir -p "$_dir" || exit 0
 	mkdir "$_lock" 2>/dev/null || exit 0
 	trap 'rm -rf "$_lock"' EXIT HUP INT TERM
@@ -1237,13 +1237,17 @@ EOF
 	done
 	if [ -f "$_state" ]; then
 		while IFS="$(printf '\t')" read -r _node _old_link _old_active; do
-			awk -F '\t' -v n="$_node" '$1 == n { found=1 } END { exit !found }' "$_new" ||
+			if ! awk -F '\t' -v n="$_node" '$1 == n { found=1 } END { exit !found }' "$_new"; then
+				_alias="$(peer_alias_get "$_node")"
+				[ -n "$_alias" ] && _node="$_alias {$_node}"
 				printf '%s\tPeer %s no longer reported by listpeers\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_node" >> "$_log"
+			fi
 		done < "$_state"
 	fi
 	mv "$_new" "$_state"
 
 	_last="$(cat "$_dir/logread.last" 2>/dev/null)"
+	_year="$(date '+%Y')"
 	logread 2>/dev/null | grep -Ei 'zerotier|zt' | grep -Evi 'due to|http' > "$_logtmp"
 	if [ -s "$_logtmp" ]; then
 		if [ -n "$_last" ]; then
@@ -1256,8 +1260,8 @@ EOF
 				}
 			' "$_logtmp" |
 			while IFS= read -r _line; do
-				_event="$(printf '%s\n' "$_line" | awk '{
-					month[$1] = "01"; month["Jan"] = "01"; month["Feb"] = "02"; month["Mar"] = "03"
+				_event="$(printf '%s\n' "$_line" | awk -v year="$_year" '{
+					month["Jan"] = "01"; month["Feb"] = "02"; month["Mar"] = "03"
 					month["Apr"] = "04"; month["May"] = "05"; month["Jun"] = "06"
 					month["Jul"] = "07"; month["Aug"] = "08"; month["Sep"] = "09"
 					month["Oct"] = "10"; month["Nov"] = "11"; month["Dec"] = "12"
@@ -1265,7 +1269,7 @@ EOF
 						printf "%s-%s-%02d %s", $5, month[$2], $3, $4
 						for (i = 6; i <= NF; i++) printf " %s", $i
 					} else if ($1 in month && $2 ~ /^[0-9]+$/) {
-						year = strftime("%Y")
+						year = year
 						printf "%s-%s-%02d %s", year, month[$1], $2, $3
 						for (i = 4; i <= NF; i++) printf " %s", $i
 					} else {
@@ -1279,8 +1283,8 @@ EOF
 		else
 			tail -n 30 "$_logtmp" |
 			while IFS= read -r _line; do
-				_event="$(printf '%s\n' "$_line" | awk '{
-					month[$1] = "01"; month["Jan"] = "01"; month["Feb"] = "02"; month["Mar"] = "03"
+				_event="$(printf '%s\n' "$_line" | awk -v year="$_year" '{
+					month["Jan"] = "01"; month["Feb"] = "02"; month["Mar"] = "03"
 					month["Apr"] = "04"; month["May"] = "05"; month["Jun"] = "06"
 					month["Jul"] = "07"; month["Aug"] = "08"; month["Sep"] = "09"
 					month["Oct"] = "10"; month["Nov"] = "11"; month["Dec"] = "12"
@@ -1288,7 +1292,7 @@ EOF
 						printf "%s-%s-%02d %s", $5, month[$2], $3, $4
 						for (i = 6; i <= NF; i++) printf " %s", $i
 					} else if ($1 in month && $2 ~ /^[0-9]+$/) {
-						year = strftime("%Y")
+						year = year
 						printf "%s-%s-%02d %s", year, month[$1], $2, $3
 						for (i = 4; i <= NF; i++) printf " %s", $i
 					} else {
