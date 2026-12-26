@@ -1266,7 +1266,7 @@ return view.extend({
 		const seen = {};
 
 		function addTarget(node, address) {
-			const ip = String(address || '').replace(/\\/[0-9]+$/, '').trim();
+			const ip = String(address || '').replace(/\/[0-9]+$/, '').trim();
 			if (!/^[0-9a-fA-F:.]+$/.test(ip) || ip.length > 45)
 				return;
 			if (ip.indexOf(':') >= 0 && /^fe[89ab][0-9a-f]:/i.test(ip))
@@ -1275,7 +1275,7 @@ return view.extend({
 			if (seen[key] || targets.length >= 16)
 				return;
 			seen[key] = true;
-			targets.push(node + '\\t' + ip);
+			targets.push(node + '\t' + ip);
 		}
 
 		peers.forEach(function(peer) {
@@ -1283,7 +1283,7 @@ return view.extend({
 			if (!/^[0-9a-fA-F]{10}$/.test(node))
 				return;
 			String(peer.ip_address || '').split(',').forEach(function(entry) {
-				const match = entry.match(/^\\s*([0-9a-fA-F:.]+)(?:\\/[0-9]+)?\\s*\\[/);
+				const match = entry.match(/^\s*([0-9a-fA-F:.]+)(?:\/[0-9]+)?\s*\[/);
 				if (match)
 					addTarget(node, match[1]);
 			});
@@ -1303,13 +1303,13 @@ return view.extend({
 
 		const checks = this._cardChecks || (this._cardChecks = {});
 		targets.forEach(function(target) {
-			const node = target.split('\\t')[0];
+			const node = target.split('\t')[0];
 			checks[node] = checks[node] || {};
 			checks[node].nud = 'running';
 		});
 		this.redrawTopology();
 
-		return callProbeNeighbors(targets.join('\\n')).then(L.bind(function(res) {
+		return callProbeNeighbors(targets.join('\n')).then(L.bind(function(res) {
 			const result = res?.zerotier || res || {};
 			if (result.error || result.result === 0)
 				throw new Error(result.error || _('Device check failed'));
@@ -1322,7 +1322,7 @@ return view.extend({
 			ui.addNotification(null, E('p', {}, _('Device check failed: %s').format(err.message || err)), 'error');
 		}).finally(L.bind(function() {
 			targets.forEach(function(target) {
-				const node = target.split('\\t')[0];
+				const node = target.split('\t')[0];
 				if (checks[node] && checks[node].nud === 'running')
 					checks[node].nud = 'UNKNOWN';
 			});
