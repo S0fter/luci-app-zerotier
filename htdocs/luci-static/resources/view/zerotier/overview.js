@@ -121,6 +121,12 @@ const callGetEvents = rpc.declare({
 	expect: { '': {} }
 });
 
+const callClearEvents = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'clearEvents',
+	expect: { '': {} }
+});
+
 const callPingPeer = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'pingPeer',
@@ -457,6 +463,7 @@ return view.extend({
 
 
 	renderEvents() {
+		const self = this;
 		const events = this._peerEvents || [];
 		const rows = events.map(function(event) {
 			return E('tr', { class: 'tr' }, [
@@ -466,15 +473,40 @@ return view.extend({
 		});
 		const content = events.length ? E('table', { class: 'table' }, rows) :
 			E('div', { style: 'padding:0.75em' }, _('No events recorded yet.'));
+		const clearButton = E('button', {
+			'class': 'btn cbi-button cbi-button-neutral',
+			'type': 'button',
+			'disabled': !events.length,
+			'click': function() {
+				if (!events.length || !confirm(_('Clear all recent events?')))
+					return;
+				clearButton.disabled = true;
+				callClearEvents().then(function(res) {
+					const result = res?.zerotier || res || {};
+					if (result.error || result.result === 0)
+						throw new Error(result.error || _('Unable to clear events'));
+					self._peerEvents = [];
+					self.refreshEvents();
+				}).catch(function(err) {
+					clearButton.disabled = false;
+					ui.addNotification(null, E('p', {}, _('Failed to clear events: %s').format(err.message || err)), 'error');
+				});
+			}
+		}, _('Clear'));
 		return E('div', {}, [
-			E('h3', {}, _('Recent events')),
-			E('div', { class: 'cbi-map-descr' },
+			E('div', {
+				'style': 'display:flex;align-items:center;justify-content:space-between;gap:0.75em;margin-bottom:0.5em'
+			}, [
+				E('h3', { 'style': 'margin:0' }, _('Recent events')),
+				clearButton
+			]),
+			E('div', { class: 'cbi-map-descr', style: 'margin-bottom:0.8em' },
 				_('Peer link/path changes and ZeroTier-related system messages recorded on this router.')),
 			E('div', {
 				'class': 'zt-events-scroll',
-				'style': 'max-height:420px;overflow-y:auto;border:1px solid var(--border-color-medium);border-radius:6px'
+				'style': 'max-height:420px;overflow-y:auto;border-top:1px solid var(--border-color-medium,currentColor);border-bottom:1px solid var(--border-color-medium,currentColor)'
 			}, content),
-			E('div', { class: 'cbi-map-descr', style: 'opacity:0.75;margin-top:0.5em' },
+			E('div', { class: 'cbi-map-descr', style: 'opacity:0.75;margin-top:0.8em' },
 				_('A peer missing from the local list is not necessarily offline. The event log is stored in /tmp and is cleared on reboot; only changes observed during polling are recorded.'))
 		]);
 	},
@@ -1730,7 +1762,7 @@ return view.extend({
 			else if (isTopology)
 				self.refreshTopology();
 			else if (isEvents)
-				self.refreshEvents();
+				self.refreshPeers();
 		}
 
 		tabConfig.addEventListener('click', function(ev) {
