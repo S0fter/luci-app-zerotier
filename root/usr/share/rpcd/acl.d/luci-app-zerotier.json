@@ -10,7 +10,6 @@
 					"getNetworks",
 					"getPeers",
 					"getEvents",
-					"clearEvents",
 					"getDevices",
 					"setDevice",
 					"pingPeer",
