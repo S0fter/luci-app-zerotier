@@ -115,6 +115,12 @@ const callGetVersion = rpc.declare({
 	expect: { '': {} }
 });
 
+const callGetEvents = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'getEvents',
+	expect: { '': {} }
+});
+
 const callPingPeer = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'pingPeer',
@@ -411,38 +417,17 @@ return view.extend({
 			const list = res.zerotier?.peers;
 			const data = Array.isArray(list) ? list : [];
 			this._lastPeers = data;
-			const previous = this._peerSnapshot;
-			const current = {};
-			const events = this._peerEvents || (this._peerEvents = []);
-			function addPeerEvent(peer, message) {
-				const name = peer.alias || peer.address || _('Unknown peer');
-				events.unshift({ time: new Date().toLocaleTimeString(), text: name + ': ' + message });
-				if (events.length > 20)
-					events.length = 20;
-			}
-			data.forEach(function(peer) {
-				const id = peer.address;
-				current[id] = { address: id, link: peer.link, path_active: peer.path_active === true, alias: peer.alias || '' };
-				if (!previous)
-					return;
-				const old = previous[id];
-				if (!old) {
-					addPeerEvent(peer, _('observed by this node'));
-					return;
-				}
-				if (old.link !== peer.link && peer.link)
-					addPeerEvent(peer, _('link changed from %s to %s').format(old.link, peer.link));
-				if (old.path_active !== (peer.path_active === true))
-					addPeerEvent(peer, peer.path_active ? _('active path restored') : _('active path lost'));
-			});
-			if (previous) {
-				Object.keys(previous).forEach(function(id) {
-					if (!current[id])
-						addPeerEvent(previous[id], _('no longer reported by the local peer list'));
+			return callGetEvents().then(L.bind(function(eventRes) {
+				const eventList = eventRes?.zerotier?.events;
+				this._peerEvents = (Array.isArray(eventList) ? eventList : []).slice().reverse().map(function(line) {
+					const value = String(line || '');
+					const split = value.indexOf('\\t');
+					return {
+						time: split >= 0 ? value.slice(0, split) : '',
+						text: split >= 0 ? value.slice(split + 1) : value
+					};
 				});
-			}
-			this._peerSnapshot = current;
-			this.refreshEvents();
+				this.refreshEvents();
 			if (container.offsetParent !== null) {
 				const content = this.renderPeers(data);
 				container.replaceChildren(content);
@@ -467,15 +452,15 @@ return view.extend({
 		const content = events.length ? E('table', { class: 'table' }, rows) :
 			E('div', { style: 'padding:0.75em' }, _('No peer changes observed yet.'));
 		return E('div', {}, [
-			E('h3', {}, _('Recent peer events (this session)')),
+			E('h3', {}, _('Recent peer events')),
 			E('div', { class: 'cbi-map-descr' },
-				_('Peer link and path changes observed by this router during the current LuCI session.')),
+				_('Peer link/path changes and ZeroTier-related system messages recorded on this router.')),
 			E('div', {
 				'class': 'zt-events-scroll',
 				'style': 'max-height:420px;overflow-y:auto;border:1px solid var(--border-color-medium);border-radius:6px'
 			}, content),
 			E('div', { class: 'cbi-map-descr', style: 'opacity:0.75;margin-top:0.5em' },
-				_('A peer missing from the local list is not necessarily offline; the service reports recently active peers only. Events are kept in memory and reset when this page is reloaded.'))
+				_('A peer missing from the local list is not necessarily offline. The event log is stored in /tmp and is cleared on reboot; only changes observed during polling are recorded.'))
 		]);
 	},
 
