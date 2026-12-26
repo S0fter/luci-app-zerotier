@@ -1221,6 +1221,7 @@ return view.extend({
 		const discoverButton = E('button', {
 			class: 'btn cbi-button cbi-button-action',
 			type: 'button',
+			title: 'Trigger Linux neighbor discovery',
 			style: 'align-self:center',
 			click: function() {
 				discoverButton.disabled = true;
