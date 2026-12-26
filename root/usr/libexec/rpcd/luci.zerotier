@@ -456,6 +456,7 @@ $_pairs
 EOF
 		set +f
 	fi
+	sort -u "$_tmp" -o "$_tmp"
 	mv "$_tmp" "$_current"
 }
 
