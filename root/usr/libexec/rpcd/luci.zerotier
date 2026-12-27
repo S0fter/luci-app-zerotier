@@ -556,7 +556,7 @@ device_network_section()
 
 get_devices()
 {
-	local _section _network _n _idx _name _id _ipv4 _ipv6 _icon _sections _indexes
+	local _section _network _n _idx _name _id _ipv4 _ipv6 _icon_index _sections _indexes
 	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
 	json_init
 	json_add_object "zerotier"
@@ -576,8 +576,9 @@ get_devices()
 			_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null)"
 			_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
 			_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null)"
-			_icon="$(uci -q get "$CONFIG.$_section.device_${_idx}_icon" 2>/dev/null)"
-			case "$_icon" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) _icon=0 ;; esac
+			_icon_index="$(uci -q get "$CONFIG.$_section.device_${_idx}_icon_index" 2>/dev/null)"
+			[ -n "$_icon_index" ] || _icon_index="$(uci -q get "$CONFIG.$_section.device_${_idx}_icon" 2>/dev/null)"
+			case "$_icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) _icon_index=0 ;; esac
 			[ -n "$_id" ] || continue
 			json_add_object ""
 			json_add_string "network_id" "$_network"
@@ -586,7 +587,7 @@ get_devices()
 			json_add_string "id" "$_id"
 			json_add_string "ipv4" "$_ipv4"
 			json_add_string "ipv6" "$_ipv6"
-			json_add_int "icon" "$_icon"
+			json_add_int "icon_index" "$_icon_index"
 			json_close_object
 		done <<EOF
 $_indexes
@@ -602,10 +603,10 @@ EOF
 
 set_device()
 {
-	local _network="$1" _index="$2" _name="$3" _id="$4" _ipv4="$5" _ipv6="$6" _icon="$7"
+	local _network="$1" _index="$2" _name="$3" _id="$4" _ipv4="$5" _ipv6="$6" _icon_index="$7"
 	local _section _other _n _idx _value _field _indexes
-	[ -n "$_icon" ] || _icon=0
-	case "$_icon" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) json_error "Invalid device icon"; return 1 ;; esac
+	[ -n "$_icon_index" ] || _icon_index=0
+	case "$_icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) json_error "Invalid device icon index"; return 1 ;; esac
 	case "$_network" in
 		????????????????) ;;
 		*) json_error "Invalid network ID"; return 1 ;;
@@ -664,7 +665,7 @@ set_device()
 	fi
 	[ -n "$_section" ] || { json_error "No free UCI network section"; return 1; }
 	if [ -z "$_id" ]; then
-		for _field in name id ipv4 ipv6 icon; do
+		for _field in name id ipv4 ipv6 icon_index icon; do
 			uci -q delete "$CONFIG.$_section.device_${_index}_$_field"
 		done
 		uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
@@ -695,19 +696,20 @@ set_device()
 	done <<EOF
 $_indexes
 EOF
-	for _field in name id ipv4 ipv6 icon; do
+	for _field in name id ipv4 ipv6 icon_index; do
 		case "$_field" in
 			name) _value="$_name" ;;
 			id) _value="$_id" ;;
 			ipv4) _value="$_ipv4" ;;
 			ipv6) _value="$_ipv6" ;;
-			icon) _value="$_icon" ;;
+			icon_index) _value="$_icon_index" ;;
 		esac
 		uci -q set "$CONFIG.$_section.device_${_index}_$_field=$_value" || {
 			json_error "Unable to save device field"
 			return 1
 		}
 	done
+	uci -q delete "$CONFIG.$_section.device_${_index}_icon" 2>/dev/null
 	uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
 	json_init
 	json_add_object "zerotier"
@@ -1509,7 +1511,7 @@ case "$1" in
 		json_add_string "id" "id"
 		json_add_string "ipv4" "ipv4"
 		json_add_string "ipv6" "ipv6"
-		json_add_string "icon" "icon"
+		json_add_string "icon_index" "icon_index"
 		json_close_object
 
 		json_add_object "pingPeer"
@@ -1576,10 +1578,10 @@ case "$1" in
 				id=''
 				ipv4=''
 				ipv6=''
-				icon=''
-				json_get_vars network index name id ipv4 ipv6 icon
+				icon_index=''
+				json_get_vars network index name id ipv4 ipv6 icon_index
 				json_cleanup
-				set_device "$network" "$index" "$name" "$id" "$ipv4" "$ipv6" "$icon"
+				set_device "$network" "$index" "$name" "$id" "$ipv4" "$ipv6" "$icon_index"
 				;;
 			pingPeer)
 				read -r input
