@@ -1967,7 +1967,7 @@ return view.extend({
 			m.render()
 		]).then(function(nodes) {
 			panelConfig.appendChild(nodes[1]);
-			const secretInput = panelConfig.querySelector('input[name="secret"]');
+			const secretInput = panelConfig.querySelector('input[type="password"]');
 			if (secretInput) {
 				secretInput.setAttribute('autocomplete', 'new-password');
 				secretInput.setAttribute('data-lpignore', 'true');
