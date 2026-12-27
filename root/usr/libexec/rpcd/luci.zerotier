@@ -577,7 +577,6 @@ get_devices()
 			_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
 			_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null)"
 			_icon_index="$(uci -q get "$CONFIG.$_section.device_${_idx}_icon_index" 2>/dev/null)"
-			[ -n "$_icon_index" ] || _icon_index="$(uci -q get "$CONFIG.$_section.device_${_idx}_icon" 2>/dev/null)"
 			case "$_icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) _icon_index=0 ;; esac
 			[ -n "$_id" ] || continue
 			json_add_object ""
@@ -665,7 +664,7 @@ set_device()
 	fi
 	[ -n "$_section" ] || { json_error "No free UCI network section"; return 1; }
 	if [ -z "$_id" ]; then
-		for _field in name id ipv4 ipv6 icon_index icon; do
+		for _field in name id ipv4 ipv6 icon_index; do
 			uci -q delete "$CONFIG.$_section.device_${_index}_$_field"
 		done
 		uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
