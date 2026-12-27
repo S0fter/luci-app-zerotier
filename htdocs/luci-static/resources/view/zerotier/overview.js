@@ -98,40 +98,53 @@ const TOPOLOGY_LAYOUT = {
 const DEVICE_ICON_NAMES = [
 	_('ZeroTier default'), _('Android'), _('Apple'), _('TV'),
 	_('TV box / gadget'), _('Notebook'), _('Desktop'),
-	_('Router (1 antenna)'), _('Router (2 antennas)'),
-	_('Router (3 antennas)'), _('Router (4 antennas)'), _('NAS / Server')
+	_('WiFi'), _('Router'), _('Router'), _('Router'), _('NAS / Server')
 ];
 
 function makeDeviceIcon(index, size) {
 	const ns = 'http://www.w3.org/2000/svg';
-	const paths = [
-		['M12 3.2a8.8 8.8 0 1 0 0 17.6a8.8 8.8 0 1 0 0-17.6Z', 'M6.5 8.2L12 12l5.5-3.8', 'M6.5 15.8L12 12l5.5 3.8', 'M12 3.2v17.6'],
-		['M5 10a7 7 0 0 1 14 0H5Z', 'M6 11v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5', 'M4 12v4', 'M20 12v4', 'M8 5L6 2.8', 'M16 5l2-2.2', 'M9 18v3', 'M15 18v3'],
-		['M12 7c-1.2-2.1-4.1-2.3-5.8-.5-2.4 2.5-.8 8.1 1.4 11 1.2 1.6 2.4 1.8 4.4.8 1.8 1 3.1.8 4.3-.8 1.2-1.6 2.2-4 2.3-5.7-2.5-.5-3.5-3.6-1.4-5.5-2.1-2-4.2-1.5-5.2.7Z', 'M13 5c.1-2 1.4-3 3.2-3'],
-		['M3 5.5h18v12H3z', 'M8 21h8', 'M12 17.5V21', 'M7 9h10'],
-		['M4 9.5h16v9H4z', 'M7 9.5L5 5', 'M17 9.5L19 5', 'M8 14h.1', 'M12 14h.1', 'M16 14h.1', 'M9 18.5v2', 'M15 18.5v2'],
-		['M3 5h18v12H3z', 'M8 21h8', 'M12 17v4', 'M5.5 7.5h13'],
-		['M2.5 4.5h14v11h-14z', 'M6 19h7', 'M9.5 15.5V19', 'M19 7h3v14h-3z', 'M20.5 10h.1', 'M20.5 13h.1', 'M20.5 16h.1'],
-		['M3 12h18v8H3z', 'M6 12V5', 'M6 5l-1.5-2', 'M9 15h.1', 'M13 15h.1', 'M17 15h.1'],
-		['M3 12h18v8H3z', 'M5 12V4', 'M5 4L3.5 2', 'M19 12V4', 'M19 4l1.5-2', 'M7 15h.1', 'M12 15h.1', 'M17 15h.1'],
-		['M3 12h18v8H3z', 'M5 12V5', 'M5 5L3.5 3', 'M12 12V3', 'M12 3l-1.5-1.5', 'M19 12V5', 'M19 5l1.5-2', 'M8 16h.1', 'M12 16h.1', 'M16 16h.1'],
-		['M3 12h18v8H3z', 'M5 12V5', 'M5 5L3.5 3', 'M9.5 12V3', 'M9.5 3L8 1.5', 'M14.5 12V3', 'M14.5 3L16 1.5', 'M19 12V5', 'M19 5l1.5-2', 'M7 16h.1', 'M12 16h.1', 'M17 16h.1'],
-		['M4 3h16v18H4z', 'M8 7h8v3H8z', 'M8 13h8v3H8z', 'M6 8.5h.1', 'M6 14.5h.1', 'M8 19h8']
-	];
 	const svg = document.createElementNS(ns, 'svg');
-	svg.setAttribute('viewBox', '0 0 24 24');
-	svg.setAttribute('width', size || 24);
-	svg.setAttribute('height', size || 24);
+	const n = Number.isInteger(Number(index)) && Number(index) >= 0 && Number(index) <= 11 ? Number(index) : 0;
+	const dimension = size || 24;
+	svg.setAttribute('viewBox', n === 0 ? '0 0 90 90' : '0 0 24 24');
+	svg.setAttribute('width', dimension);
+	svg.setAttribute('height', dimension);
 	svg.setAttribute('aria-hidden', 'true');
 	svg.style.display = 'block';
 	svg.style.flex = '0 0 auto';
+
+	if (n === 0) {
+		const background = document.createElementNS(ns, 'path');
+		background.setAttribute('fill', '#FEB355');
+		background.setAttribute('d', 'M0 0h90v90H0z');
+		const logo = document.createElementNS(ns, 'path');
+		logo.setAttribute('fill', 'currentColor');
+		logo.setAttribute('d', 'M80 11v3H46.5l.001 7.045C59.333 21.821 69.5 32.473 69.5 45.5S59.333 69.18 46.501 69.955L46.5 81h-3V69.955c-12.832-.775-23-11.428-23-24.455s10.168-23.68 23-24.455V14H10v-3zM23.5 45.5c0 11.37 8.826 20.679 20 21.449V24.05c-11.174.77-20 10.079-20 21.449Zm23-21.448v42.896c11.175-.77 20-10.078 20-21.448s-8.825-20.678-20-21.448');
+		svg.appendChild(background);
+		svg.appendChild(logo);
+		return svg;
+	}
+
+	const paths = [
+		[],
+		['M5 10a7 7 0 0 1 14 0H5Z', 'M6 11v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5', 'M4 12v4', 'M20 12v4', 'M8 5L6 2.8', 'M16 5l2-2.2', 'M9 18v3', 'M15 18v3'],
+		['M12 7c-1.2-2.1-4.1-2.3-5.8-.5-2.4 2.5-.8 8.1 1.4 11 1.2 1.6 2.4 1.8 4.4.8 1.8 1 3.1.8 4.3-.8 1.2-1.6 2.2-4 2.3-5.7-2.5-.5-3.5-3.6-1.4-5.5-2.1-2-4.2-1.5-5.2.7Z', 'M13 5c.1-2 1.4-3 3.2-3'],
+		['M3 4.5h18v12H3z', 'M8 21h8', 'M12 16.5V21', 'M7 8h10', 'M8 11h8'],
+		['M5 7.5h14a3 3 0 0 1 2.8 4.1l-1.2 3.1a3 3 0 0 1-4.5 1.3L13.5 14h-3l-2.6 2a3 3 0 0 1-4.5-1.3l-1.2-3.1A3 3 0 0 1 5 7.5Z', 'M7 10v4', 'M5 12h4', 'M16.5 10.5h.1', 'M18.5 13h.1'],
+		['M3 5h18v12H3z', 'M8 21h8', 'M12 17v4', 'M5.5 7.5h13'],
+		['M2.5 4.5h14v11h-14z', 'M6 19h7', 'M9.5 15.5V19', 'M19 7h3v14h-3z', 'M20.5 10h.1', 'M20.5 13h.1', 'M20.5 16h.1'],
+		['M12 3v2', 'M7 7a7 7 0 0 1 10 0', 'M4.5 4.5a10.5 10.5 0 0 1 15 0', 'M9.5 10a3.5 3.5 0 0 1 5 0', 'M12 14.5h.1'],
+		['M3 11h18v9H3z', 'M6 11V4', 'M6 4L4.5 2', 'M18 11V4', 'M18 4l1.5-2', 'M7 15h.1', 'M11 15h.1', 'M15 15h.1'],
+		['M12 2.5a6.5 6.5 0 0 1 6.5 6.5v1H5.5V9A6.5 6.5 0 0 1 12 2.5Z', 'M5.5 10h13v9h-13z', 'M9 13h.1', 'M12 13h.1', 'M15 13h.1', 'M12 16.5v.1'],
+		['M8 3V1.5', 'M16 3V1.5', 'M4 8V5', 'M20 8V5', 'M4 8h16v12H4z', 'M8 12h8', 'M8 15.5h8', 'M8 18h.1', 'M16 18h.1'],
+		['M4 3h16v18H4z', 'M7 6h10v4H7z', 'M7 12h10v4H7z', 'M7 18h2', 'M12 18h2', 'M17 7h.1', 'M17 13h.1']
+	];
 	const group = document.createElementNS(ns, 'g');
 	group.setAttribute('fill', 'none');
 	group.setAttribute('stroke', 'currentColor');
 	group.setAttribute('stroke-width', '1.65');
 	group.setAttribute('stroke-linecap', 'round');
 	group.setAttribute('stroke-linejoin', 'round');
-	const n = Number.isInteger(Number(index)) && Number(index) >= 0 && Number(index) <= 11 ? Number(index) : 0;
 	paths[n].forEach(function(d) {
 		const path = document.createElementNS(ns, 'path');
 		path.setAttribute('d', d);
@@ -214,7 +227,7 @@ const callGetDevices = rpc.declare({
 const callSetDevice = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'setDevice',
-	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6', 'icon' ],
+	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6', 'icon_index' ],
 	expect: { '': {} }
 });
 
@@ -224,6 +237,22 @@ function hasFeature(features, id) {
 
 function hasNetworkId(id) {
 	return typeof id === 'string' && id.trim() !== '';
+}
+
+function validateIPv4Address(value) {
+	if (!value)
+		return '';
+
+	const parts = value.split('.');
+	if (parts.length !== 4)
+		return _('Enter a valid IPv4 address (four numbers from 0 to 255).');
+
+	for (let i = 0; i < parts.length; i++) {
+		if (!/^[0-9]{1,3}$/.test(parts[i]) || Number(parts[i]) > 255)
+			return _('Each IPv4 octet must be between 0 and 255.');
+	}
+
+	return '';
 }
 
 function validateAbsolutePath(section_id, value) {
@@ -578,10 +607,19 @@ return view.extend({
 		const self = this;
 		const current = device || {};
 		const index = current.index || '001';
-		const name = E('input', { type: 'text', class: 'cbi-input-text', value: current.name || '', maxlength: 64 });
-		const id = E('input', { type: 'text', class: 'cbi-input-text', value: current.id || '', maxlength: 10 });
-		const ipv4 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv4 || '', maxlength: 64 });
-		const ipv6 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv6 || '', maxlength: 64 });
+		const name = E('input', { type: 'text', class: 'cbi-input-text', value: current.name || '', maxlength: 64, autocomplete: 'organization-title', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
+		const id = E('input', { type: 'text', class: 'cbi-input-text', value: current.id || '', maxlength: 10, autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
+		const ipv4 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv4 || '', maxlength: 64, autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true', inputmode: 'decimal' });
+		const ipv6 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv6 || '', maxlength: 64, autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
+		const ipv4Error = E('div', { style: 'display:none;color:var(--error-color-high,#c44);font-size:0.9em;margin-top:0.25em' });
+		function updateIPv4Validation() {
+			const message = validateIPv4Address(ipv4.value.trim());
+			ipv4Error.textContent = message;
+			ipv4Error.style.display = message ? '' : 'none';
+			ipv4.setAttribute('aria-invalid', message ? 'true' : 'false');
+			return !message;
+		}
+		ipv4.addEventListener('input', updateIPv4Validation);
 		let selectedIcon = Number.isInteger(Number(current.icon)) && Number(current.icon) >= 0 && Number(current.icon) <= 11 ? Number(current.icon) : 0;
 		const iconPicker = E('div', { style: 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4em' });
 		const iconButtons = [];
@@ -607,7 +645,12 @@ return view.extend({
 		});
 		const save = E('button', {
 			class: 'btn cbi-button cbi-button-positive',
+			type: 'button',
 			click: function() {
+				if (!updateIPv4Validation()) {
+					ipv4.focus();
+					return;
+				}
 				save.disabled = true;
 				callSetDevice(networkId, index, name.value.trim(), id.value.trim(),
 					ipv4.value.trim(), ipv6.value.trim(), String(selectedIcon)).then(function(res) {
@@ -645,7 +688,7 @@ return view.extend({
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('Name')), E('div', { class: 'cbi-value-field' }, name) ]),
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('Icon')), E('div', { class: 'cbi-value-field' }, iconPicker) ]),
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('ZeroTier node ID')), E('div', { class: 'cbi-value-field' }, id) ]),
-				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv4 address')), E('div', { class: 'cbi-value-field' }, ipv4) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv4 address')), E('div', { class: 'cbi-value-field' }, [ipv4, ipv4Error]) ]),
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv6 address')), E('div', { class: 'cbi-value-field' }, ipv6) ])
 			]),
 			E('div', { class: 'right' }, actions)
@@ -967,7 +1010,7 @@ return view.extend({
 				localAddresses: networkAddresses,
 				peerId: isPeer ? peerId : null,
 				alias: isPeer ? (item.alias || '') : '',
-				iconIndex: isPeer ? (member?.icon ?? item.icon ?? 0) : 0,
+				iconIndex: isPeer ? (member?.icon_index ?? member?.icon ?? item.icon_index ?? item.icon ?? 0) : 0,
 				role: role,
 				status: isNetwork ? status : '',
 				iface: isNetwork ? (item.device_name || '') : '',
@@ -983,13 +1026,14 @@ return view.extend({
 			const warning = card.state === 'warn';
 			const stroke = card.offline ? 'var(--border-color-medium, #999)' :
 				isLocal ? 'var(--primary-color-high, #527da5)' :
-				warning ? 'var(--warn-color-high, currentColor)' :
-				card.state === false ? 'var(--error-color-high, currentColor)' :
+				card.state === true ? 'var(--success-color-high, #299d55)' :
+				warning ? 'var(--warn-color-high, #c58b22)' :
+				card.state === false ? 'var(--error-color-high, #c44)' :
 				'var(--border-color-medium, currentColor)';
-			const dot = card.state === true ? 'var(--success-color-high, currentColor)' :
-				warning ? 'var(--warn-color-high, currentColor)' :
-				card.state === false ? 'var(--error-color-high, currentColor)' :
-				'var(--text-color-medium, currentColor)';
+			const dot = card.state === true ? 'var(--success-color-high, #299d55)' :
+				warning ? 'var(--warn-color-high, #c58b22)' :
+				card.state === false ? 'var(--error-color-high, #c44)' :
+				'var(--text-color-medium, #888)';
 			const peerCheckItems = card.peerId ? Object.keys(cardChecks).filter(function(key) {
 				return key.indexOf(card.peerId + '|') === 0;
 				}).map(function(key) { return cardChecks[key]; }) : [];
@@ -1029,15 +1073,17 @@ return view.extend({
 					cardRect.appendChild(svgElement('title', {}, parts.join(' | ')));
 			}
 			group.appendChild(cardRect);
-			if (isPeer) {
+			if (isPeer || isLocal) {
 				const deviceIcon = makeDeviceIcon(card.iconIndex, L.deviceIconSize);
 				deviceIcon.setAttribute('x', card.x + L.deviceIconOffsetX);
 				deviceIcon.setAttribute('y', card.y + L.deviceIconOffsetY);
 				group.appendChild(deviceIcon);
-				group.appendChild(svgElement('circle', {
-					cx: card.x + L.dotOffsetX, cy: card.y + L.dotOffsetY, r: L.dotRadius, fill: dot,
-					stroke: 'var(--background-color-high,#fff)', 'stroke-width': 1
-				}, null));
+				if (isPeer) {
+					group.appendChild(svgElement('circle', {
+						cx: card.x + L.dotOffsetX, cy: card.y + L.dotOffsetY, r: L.dotRadius, fill: dot,
+						stroke: 'var(--background-color-high,#fff)', 'stroke-width': 1
+					}, null));
+				}
 			}
 			let badgeText = '';
 			let badgeColor = '';
@@ -1080,7 +1126,7 @@ return view.extend({
 					'text-anchor': 'middle'
 				}, badgeText));
 			}
-			const titleX = card.x + (isPeer ? L.peerTitleLeftOffset : L.squareTitleLeftOffset);
+			const titleX = card.x + (isPeer || isLocal ? L.peerTitleLeftOffset : L.squareTitleLeftOffset);
 			const titleElement = addText(group, titleX, card.y + L.titleTopOffset, card.titleLines, {
 				fill: 'var(--text-color-high, currentColor)',
 				'font-size': titleFont, 'font-weight': card.peerId && (!card.alias || card.alias === _('Unknown')) ? 400 : 600,
