@@ -708,7 +708,6 @@ EOF
 			return 1
 		}
 	done
-	uci -q delete "$CONFIG.$_section.device_${_index}_icon" 2>/dev/null
 	uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
 	json_init
 	json_add_object "zerotier"
