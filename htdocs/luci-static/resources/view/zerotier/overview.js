@@ -476,7 +476,6 @@ return view.extend({
 		const clearButton = E('button', {
 			'class': 'btn cbi-button cbi-button-neutral',
 			'type': 'button',
-			'disabled': !events.length,
 			'click': function() {
 				if (!events.length || !confirm(_('Clear all recent events?')))
 					return;
@@ -493,6 +492,7 @@ return view.extend({
 				});
 			}
 		}, _('Clear'));
+		clearButton.disabled = !events.length;
 		return E('div', {}, [
 			E('div', {
 				'style': 'display:flex;align-items:center;justify-content:space-between;gap:0.75em;margin-bottom:0.5em'
@@ -504,7 +504,7 @@ return view.extend({
 				_('Peer link/path changes and ZeroTier-related system messages recorded on this router.')),
 			E('div', {
 				'class': 'zt-events-scroll',
-				'style': 'max-height:420px;overflow-y:auto;border-top:1px solid var(--border-color-medium,currentColor);border-bottom:1px solid var(--border-color-medium,currentColor)'
+				'style': 'max-height:420px;overflow-y:auto;border-top:1px solid var(--dark-primary);border-bottom:1px solid var(--dark-primary)'
 			}, content),
 			E('div', { class: 'cbi-map-descr', style: 'opacity:0.75;margin-top:0.8em' },
 				_('A peer missing from the local list is not necessarily offline. The event log is stored in /tmp and is cleared on reboot; only changes observed during polling are recorded.'))
