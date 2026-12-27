@@ -758,13 +758,15 @@ return view.extend({
 			let next = 1;
 			while (next <= 999 && used[('00' + next).slice(-3)])
 				next++;
-			const add = E('button', {
+			const addAttrs = {
 				class: 'btn cbi-button cbi-button-add',
-				disabled: next > 999,
 				click: function() {
 					self.showDeviceEditor(networkId, { index: ('00' + next).slice(-3) });
 				}
-			}, _('Add device'));
+			};
+			if (next > 999)
+				addAttrs.disabled = 'disabled';
+			const add = E('button', addAttrs, _('Add device'));
 			sections.push(E('div', {
 				class: 'cbi-section',
 				style: 'padding:0.25em 0 0.75em;margin-bottom:1em;border-bottom:1px solid var(--border-color-medium,currentColor)'
