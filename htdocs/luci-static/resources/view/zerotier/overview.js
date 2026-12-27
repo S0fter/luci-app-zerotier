@@ -620,7 +620,8 @@ return view.extend({
 			return !message;
 		}
 		ipv4.addEventListener('input', updateIPv4Validation);
-		let selectedIcon = Number.isInteger(Number(current.icon)) && Number(current.icon) >= 0 && Number(current.icon) <= 11 ? Number(current.icon) : 0;
+		const currentIcon = current.icon_index ?? current.icon ?? 0;
+		let selectedIcon = Number.isInteger(Number(currentIcon)) && Number(currentIcon) >= 0 && Number(currentIcon) <= 11 ? Number(currentIcon) : 0;
 		const iconPicker = E('div', { style: 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4em' });
 		const iconButtons = [];
 		DEVICE_ICON_NAMES.forEach(function(label, iconIndex) {
@@ -716,7 +717,7 @@ return view.extend({
 					E('div', {
 						style: 'flex:1;min-width:0;overflow-wrap:anywhere'
 				}, [
-						E('div', { style: 'display:flex;align-items:center;gap:0.45em;font-weight:600' }, [ makeDeviceIcon(device.icon, 20), E('span', {}, (device.name || _('Unnamed device')) + ' {' + device.id + '}') ]),
+						E('div', { style: 'display:flex;align-items:center;gap:0.45em;font-weight:600' }, [ makeDeviceIcon(device.icon_index ?? device.icon ?? 0, 20), E('span', {}, (device.name || _('Unnamed device')) + ' {' + device.id + '}') ]),
 						E('div', { style: 'font-size:0.9em;color:var(--text-color-medium,currentColor);margin-top:0.2em' },
 							[device.ipv4 || '', device.ipv6 ? ' / ' + device.ipv6 : ''])
 					]),
