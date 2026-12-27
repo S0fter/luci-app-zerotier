@@ -161,6 +161,8 @@ function makeDeviceIcon(index, size) {
 function makeNetworkIcon(index, size) {
 	const ns = 'http://www.w3.org/2000/svg';
 	const svg = makeDeviceIcon(0, size || 32);
+	if (index < 1 || index > 9)
+		return svg;
 	const badge = document.createElementNS(ns, 'circle');
 	badge.setAttribute('cx', '73');
 	badge.setAttribute('cy', '73');
@@ -1965,6 +1967,12 @@ return view.extend({
 			m.render()
 		]).then(function(nodes) {
 			panelConfig.appendChild(nodes[1]);
+			const secretInput = panelConfig.querySelector('input[name="secret"]');
+			if (secretInput) {
+				secretInput.setAttribute('autocomplete', 'new-password');
+				secretInput.setAttribute('data-lpignore', 'true');
+				secretInput.setAttribute('data-1p-ignore', 'true');
+			}
 
 			if (!self._statusHooked) {
 				self._statusHooked = true;
