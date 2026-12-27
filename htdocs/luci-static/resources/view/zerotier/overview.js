@@ -627,7 +627,7 @@ return view.extend({
 			actions.push(E('button', {
 				class: 'btn cbi-button cbi-button-negative',
 				click: function() {
-					callSetDevice(networkId, index, '', '', '', '').then(function(res) {
+					callSetDevice(networkId, index, '', '', '', '', '').then(function(res) {
 						const result = res?.zerotier || res || {};
 						if (result.error || result.result === 0)
 							throw new Error(result.error || _('Unable to remove device'));
