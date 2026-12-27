@@ -22,7 +22,10 @@ const TOPOLOGY_LAYOUT = {
 	aliasEditorMinHeight: '2.5em',
 	peerCardRadius: 8,
 	squareCardRadius: 3,
-	peerTitleLeftOffset: 30,
+	peerTitleLeftOffset: 38,
+	deviceIconSize: 24,
+	deviceIconOffsetX: 6,
+	deviceIconOffsetY: 5,
 	squareTitleLeftOffset: 16,
 	localBadgeColor: '#527da5',
 	networkBadgeColor: '#477d65',
@@ -59,9 +62,9 @@ const TOPOLOGY_LAYOUT = {
 	titleLeftOffset: 30,
 	titleTopOffset: 22,
 	detailLeftOffset: 16,
-	dotOffsetX: 17,
-	dotOffsetY: 18,
-	dotRadius: 5,
+	dotOffsetX: 28,
+	dotOffsetY: 27,
+	dotRadius: 4,
 	cardStrokeWidth: 1.5,
 	linkStrokeWidth: 2,
 	peerIpOffsetX: 30,
@@ -90,6 +93,53 @@ const TOPOLOGY_LAYOUT = {
 	peerIpLineHeightReduction: 2,
 	networkIfaceGap: 4
 };
+
+
+const DEVICE_ICON_NAMES = [
+	_('ZeroTier default'), _('Android'), _('Apple'), _('TV'),
+	_('TV box / gadget'), _('Notebook'), _('Desktop'),
+	_('Router (1 antenna)'), _('Router (2 antennas)'),
+	_('Router (3 antennas)'), _('Router (4 antennas)'), _('NAS / Server')
+];
+
+function makeDeviceIcon(index, size) {
+	const ns = 'http://www.w3.org/2000/svg';
+	const paths = [
+		['M12 3.2a8.8 8.8 0 1 0 0 17.6a8.8 8.8 0 1 0 0-17.6Z', 'M6.5 8.2L12 12l5.5-3.8', 'M6.5 15.8L12 12l5.5 3.8', 'M12 3.2v17.6'],
+		['M5 10a7 7 0 0 1 14 0H5Z', 'M6 11v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5', 'M4 12v4', 'M20 12v4', 'M8 5L6 2.8', 'M16 5l2-2.2', 'M9 18v3', 'M15 18v3'],
+		['M12 7c-1.2-2.1-4.1-2.3-5.8-.5-2.4 2.5-.8 8.1 1.4 11 1.2 1.6 2.4 1.8 4.4.8 1.8 1 3.1.8 4.3-.8 1.2-1.6 2.2-4 2.3-5.7-2.5-.5-3.5-3.6-1.4-5.5-2.1-2-4.2-1.5-5.2.7Z', 'M13 5c.1-2 1.4-3 3.2-3'],
+		['M3 5.5h18v12H3z', 'M8 21h8', 'M12 17.5V21', 'M7 9h10'],
+		['M4 9.5h16v9H4z', 'M7 9.5L5 5', 'M17 9.5L19 5', 'M8 14h.1', 'M12 14h.1', 'M16 14h.1', 'M9 18.5v2', 'M15 18.5v2'],
+		['M3 5h18v12H3z', 'M8 21h8', 'M12 17v4', 'M5.5 7.5h13'],
+		['M2.5 4.5h14v11h-14z', 'M6 19h7', 'M9.5 15.5V19', 'M19 7h3v14h-3z', 'M20.5 10h.1', 'M20.5 13h.1', 'M20.5 16h.1'],
+		['M3 12h18v8H3z', 'M6 12V5', 'M6 5l-1.5-2', 'M9 15h.1', 'M13 15h.1', 'M17 15h.1'],
+		['M3 12h18v8H3z', 'M5 12V4', 'M5 4L3.5 2', 'M19 12V4', 'M19 4l1.5-2', 'M7 15h.1', 'M12 15h.1', 'M17 15h.1'],
+		['M3 12h18v8H3z', 'M5 12V5', 'M5 5L3.5 3', 'M12 12V3', 'M12 3l-1.5-1.5', 'M19 12V5', 'M19 5l1.5-2', 'M8 16h.1', 'M12 16h.1', 'M16 16h.1'],
+		['M3 12h18v8H3z', 'M5 12V5', 'M5 5L3.5 3', 'M9.5 12V3', 'M9.5 3L8 1.5', 'M14.5 12V3', 'M14.5 3L16 1.5', 'M19 12V5', 'M19 5l1.5-2', 'M7 16h.1', 'M12 16h.1', 'M17 16h.1'],
+		['M4 3h16v18H4z', 'M8 7h8v3H8z', 'M8 13h8v3H8z', 'M6 8.5h.1', 'M6 14.5h.1', 'M8 19h8']
+	];
+	const svg = document.createElementNS(ns, 'svg');
+	svg.setAttribute('viewBox', '0 0 24 24');
+	svg.setAttribute('width', size || 24);
+	svg.setAttribute('height', size || 24);
+	svg.setAttribute('aria-hidden', 'true');
+	svg.style.display = 'block';
+	svg.style.flex = '0 0 auto';
+	const group = document.createElementNS(ns, 'g');
+	group.setAttribute('fill', 'none');
+	group.setAttribute('stroke', 'currentColor');
+	group.setAttribute('stroke-width', '1.65');
+	group.setAttribute('stroke-linecap', 'round');
+	group.setAttribute('stroke-linejoin', 'round');
+	const n = Number.isInteger(Number(index)) && Number(index) >= 0 && Number(index) <= 11 ? Number(index) : 0;
+	paths[n].forEach(function(d) {
+		const path = document.createElementNS(ns, 'path');
+		path.setAttribute('d', d);
+		group.appendChild(path);
+	});
+	svg.appendChild(group);
+	return svg;
+}
 
 const callGetFeatures = rpc.declare({
 	object: 'luci.zerotier',
@@ -164,7 +214,7 @@ const callGetDevices = rpc.declare({
 const callSetDevice = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'setDevice',
-	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6' ],
+	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6', 'icon' ],
 	expect: { '': {} }
 });
 
@@ -532,12 +582,35 @@ return view.extend({
 		const id = E('input', { type: 'text', class: 'cbi-input-text', value: current.id || '', maxlength: 10 });
 		const ipv4 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv4 || '', maxlength: 64 });
 		const ipv6 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv6 || '', maxlength: 64 });
+		let selectedIcon = Number.isInteger(Number(current.icon)) && Number(current.icon) >= 0 && Number(current.icon) <= 11 ? Number(current.icon) : 0;
+		const iconPicker = E('div', { style: 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4em' });
+		const iconButtons = [];
+		DEVICE_ICON_NAMES.forEach(function(label, iconIndex) {
+			const button = E('button', {
+				'type': 'button',
+				'class': 'btn cbi-button cbi-button-neutral',
+				'style': 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.25em;min-width:0;min-height:4.5em;padding:0.35em;border:1px solid ' + (selectedIcon === iconIndex ? 'var(--primary-color-high,#527da5)' : 'var(--border-color-medium,currentColor)') + ';background:' + (selectedIcon === iconIndex ? 'var(--background-color-high,rgba(82,125,165,0.12))' : 'transparent'),
+				'title': label,
+				'aria-pressed': selectedIcon === iconIndex ? 'true' : 'false',
+				'click': function() {
+					selectedIcon = iconIndex;
+					iconButtons.forEach(function(item, itemIndex) {
+						const active = itemIndex === selectedIcon;
+						item.style.borderColor = active ? 'var(--primary-color-high,#527da5)' : 'var(--border-color-medium,currentColor)';
+						item.style.background = active ? 'var(--background-color-high,rgba(82,125,165,0.12))' : 'transparent';
+						item.setAttribute('aria-pressed', active ? 'true' : 'false');
+					});
+				}
+			}, [ makeDeviceIcon(iconIndex, 24), E('span', { style: 'font-size:0.75em;line-height:1.2;text-align:center;overflow-wrap:anywhere' }, label) ]);
+			iconButtons.push(button);
+			iconPicker.appendChild(button);
+		});
 		const save = E('button', {
 			class: 'btn cbi-button cbi-button-positive',
 			click: function() {
 				save.disabled = true;
 				callSetDevice(networkId, index, name.value.trim(), id.value.trim(),
-					ipv4.value.trim(), ipv6.value.trim()).then(function(res) {
+					ipv4.value.trim(), ipv6.value.trim(), String(selectedIcon)).then(function(res) {
 					const result = res?.zerotier || res || {};
 					if (result.error || result.result === 0)
 						throw new Error(result.error || _('Unable to save device'));
@@ -570,6 +643,7 @@ return view.extend({
 		ui.showModal(device ? _('Edit device') : _('Add device'), [
 			E('div', { class: 'cbi-section' }, [
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('Name')), E('div', { class: 'cbi-value-field' }, name) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('Icon')), E('div', { class: 'cbi-value-field' }, iconPicker) ]),
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('ZeroTier node ID')), E('div', { class: 'cbi-value-field' }, id) ]),
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv4 address')), E('div', { class: 'cbi-value-field' }, ipv4) ]),
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv6 address')), E('div', { class: 'cbi-value-field' }, ipv6) ])
@@ -599,7 +673,7 @@ return view.extend({
 					E('div', {
 						style: 'flex:1;min-width:0;overflow-wrap:anywhere'
 				}, [
-						E('div', { style: 'font-weight:600' }, (device.name || _('Unnamed device')) + ' {' + device.id + '}'),
+						E('div', { style: 'display:flex;align-items:center;gap:0.45em;font-weight:600' }, [ makeDeviceIcon(device.icon, 20), E('span', {}, (device.name || _('Unnamed device')) + ' {' + device.id + '}') ]),
 						E('div', { style: 'font-size:0.9em;color:var(--text-color-medium,currentColor);margin-top:0.2em' },
 							[device.ipv4 || '', device.ipv6 ? ' / ' + device.ipv6 : ''])
 					]),
@@ -840,7 +914,7 @@ return view.extend({
 			const knownIPv4s = isPeer ? makeAddressRows(4, member?.ipv4 || item.ipv4 || '') : [];
 			const knownIPv6s = isPeer ? makeAddressRows(6, member?.ipv6 || item.ipv6 || '') : [];
 			const maxChars = density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact;
-			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
+			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isPeer ? maxChars - 1 : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
 			const detailMaxChars = density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact;
 			let detailRows;
 			let state;
@@ -893,6 +967,7 @@ return view.extend({
 				localAddresses: networkAddresses,
 				peerId: isPeer ? peerId : null,
 				alias: isPeer ? (item.alias || '') : '',
+				iconIndex: isPeer ? (member?.icon ?? item.icon ?? 0) : 0,
 				role: role,
 				status: isNetwork ? status : '',
 				iface: isNetwork ? (item.device_name || '') : '',
@@ -955,8 +1030,13 @@ return view.extend({
 			}
 			group.appendChild(cardRect);
 			if (isPeer) {
+				const deviceIcon = makeDeviceIcon(card.iconIndex, L.deviceIconSize);
+				deviceIcon.setAttribute('x', card.x + L.deviceIconOffsetX);
+				deviceIcon.setAttribute('y', card.y + L.deviceIconOffsetY);
+				group.appendChild(deviceIcon);
 				group.appendChild(svgElement('circle', {
-					cx: card.x + L.dotOffsetX, cy: card.y + L.dotOffsetY, r: L.dotRadius, fill: dot
+					cx: card.x + L.dotOffsetX, cy: card.y + L.dotOffsetY, r: L.dotRadius, fill: dot,
+					stroke: 'var(--background-color-high,#fff)', 'stroke-width': 1
 				}, null));
 			}
 			let badgeText = '';
@@ -1190,7 +1270,7 @@ return view.extend({
 		}).map(function(device) {
 			
 			return { address: device.id, alias: device.name, ip_address: device.ipv4 || '',
-				ipv4: device.ipv4 || '', ipv6: device.ipv6 || '', offline: true };
+				ipv4: device.ipv4 || '', ipv6: device.ipv6 || '', icon: device.icon ?? 0, offline: true };
 		});
 		const peerCards = peerList.map(function(item, index) {
 			return makeCard(item, 'peer', index);
