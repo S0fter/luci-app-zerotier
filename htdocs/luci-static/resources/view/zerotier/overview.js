@@ -1109,7 +1109,7 @@ return view.extend({
 					cardRect.appendChild(svgElement('title', {}, parts.join(' | ')));
 			}
 			group.appendChild(cardRect);
-			if (isNetwork) {
+			if (card.kind === 'network') {
 				const networkIcon = makeNetworkIcon(card.iconIndex, L.networkIconSize);
 				networkIcon.setAttribute('x', card.x + L.networkIconOffsetX);
 				networkIcon.setAttribute('y', card.y + L.networkIconOffsetY);
@@ -1169,7 +1169,7 @@ return view.extend({
 				}, badgeText));
 			}
 			const titleX = card.x + (isPeer || isLocal ? L.peerTitleLeftOffset :
-				isNetwork ? L.networkTitleLeftOffset : L.squareTitleLeftOffset);
+				card.kind === 'network' ? L.networkTitleLeftOffset : L.squareTitleLeftOffset);
 			const titleElement = addText(group, titleX, card.y + L.titleTopOffset, card.titleLines, {
 				fill: 'var(--text-color-high, currentColor)',
 				'font-size': titleFont, 'font-weight': card.peerId && (!card.alias || card.alias === _('Unknown')) ? 400 : 600,
