@@ -118,13 +118,9 @@ function makeDeviceIcon(index, size) {
 	svg.style.flex = '0 0 auto';
 
 	if (n === 0) {
-		const background = document.createElementNS(ns, 'path');
-		background.setAttribute('fill', '#000000');
-		background.setAttribute('d', 'M0 0h90v90H0z');
 		const logo = document.createElementNS(ns, 'path');
-		logo.setAttribute('fill', '#ffffff');
+		logo.setAttribute('fill', 'currentColor');
 		logo.setAttribute('d', 'M80 11v3H46.5l.001 7.045C59.333 21.821 69.5 32.473 69.5 45.5S59.333 69.18 46.501 69.955L46.5 81h-3V69.955c-12.832-.775-23-11.428-23-24.455s10.168-23.68 23-24.455V14H10v-3zM23.5 45.5c0 11.37 8.826 20.679 20 21.449V24.05c-11.174.77-20 10.079-20 21.449Zm23-21.448v42.896c11.175-.77 20-10.078 20-21.448s-8.825-20.678-20-21.448');
-		svg.appendChild(background);
 		svg.appendChild(logo);
 		return svg;
 	}
@@ -135,12 +131,12 @@ function makeDeviceIcon(index, size) {
 		['M12 7c-1.2-2.1-4.1-2.3-5.8-.5-2.4 2.5-.8 8.1 1.4 11 1.2 1.6 2.4 1.8 4.4.8 1.8 1 3.1.8 4.3-.8 1.2-1.6 2.2-4 2.3-5.7-2.5-.5-3.5-3.6-1.4-5.5-2.1-2-4.2-1.5-5.2.7Z', 'M13 5c.1-2 1.4-3 3.2-3'],
 		['M3 4.5h18v12H3z', 'M8 21h8', 'M12 16.5V21', 'M7 8h10', 'M8 11h8'],
 		['M5 7.5h14a3 3 0 0 1 2.8 4.1l-1.2 3.1a3 3 0 0 1-4.5 1.3L13.5 14h-3l-2.6 2a3 3 0 0 1-4.5-1.3l-1.2-3.1A3 3 0 0 1 5 7.5Z', 'M7 10v4', 'M5 12h4', 'M16.5 10.5h.1', 'M18.5 13h.1'],
-		['M5 15L0 6.3L2.5 4.8L9 16', 'M5 15L22 18.5L20 21L3 18Z'],
+		['M5 15L0 7L2.5 5.5L10 16', 'M5 15L22 18.5L20 21L3 18Z'],
 		['M2.5 4.5h14v11h-14z', 'M6 19h7', 'M9.5 15.5V19', 'M19 7h3v14h-3z', 'M20.5 10h.1', 'M20.5 13h.1', 'M20.5 16h.1'],
 		['M12 3v2', 'M7 7a7 7 0 0 1 10 0', 'M4.5 4.5a10.5 10.5 0 0 1 15 0', 'M9.5 10a3.5 3.5 0 0 1 5 0', 'M12 14.5h.1'],
 		['M6 3V12', 'M18 3V12', 'M3 12h18v8H3z', 'M7 15h.1', 'M12 15h.1', 'M17 15h.1'],
 		['M12 2.5V12', 'M2.6 5L8.5 12', 'M21.4 5L15.5 12', 'M5.5 12.5h13a2.5 2.5 0 0 1 2.5 2.5v2.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5V15a2.5 2.5 0 0 1 2.5-2.5Z', 'M8 16h.1', 'M12 16h.1', 'M16 16h.1'],
-		['M3.5 13L2 5', 'M6.8 13L6.2 3', 'M10.2 13L10 2', 'M13.8 13L14 2', 'M17.2 13L17.8 3', 'M20.5 13L22 5', 'M3 13h18v7H3z', 'M7 16h.1', 'M12 16h.1', 'M17 16h.1'],
+		['M4 13L1.5 5', 'M8 13L6.5 2.5', 'M16 13L17.5 3', 'M20 13L22 6', 'M3 13h18v7H3z', 'M7 16h.1', 'M12 16h.1', 'M17 16h.1'],
 		['M4 3h16v18H4z', 'M7 6h10v4H7z', 'M7 12h10v4H7z', 'M7 18h2', 'M12 18h2', 'M17 7h.1', 'M17 13h.1']
 	];
 	const group = document.createElementNS(ns, 'g');
@@ -166,7 +162,7 @@ function makeNetworkIcon(index, size) {
 	const badge = document.createElementNS(ns, 'circle');
 	badge.setAttribute('cx', '73');
 	badge.setAttribute('cy', '73');
-	badge.setAttribute('r', '14');
+	badge.setAttribute('r', '14.5');
 	badge.setAttribute('fill', '#ffffff');
 	badge.setAttribute('stroke', '#000000');
 	badge.setAttribute('stroke-width', '2');
