@@ -88,6 +88,7 @@ jobs:
             SELECTED="last"
             MODE="fast"
           else
+            # workflow_dispatch honors the selected mode on any branch.
             SELECTED="$INPUT_OPENWRT_VERSION"
             MODE="$INPUT_MODE"
           fi
@@ -229,7 +230,7 @@ jobs:
 
           upstream_makefile="$(mktemp)"
           trap 'rm -f "$upstream_makefile"' EXIT
-          curl -fsSL https://raw.githubusercontent.com/Ser9ei/luci-app-zerotier/master/Makefile -o "$upstream_makefile"
+          curl --fail --show-error --silent --location --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 60 https://raw.githubusercontent.com/Ser9ei/luci-app-zerotier/master/Makefile -o "$upstream_makefile"
 
           upstream_version="$(awk -F ':=' '$1 ~ /^PKG_VERSION[[:space:]]*$/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$upstream_makefile")"
           upstream_release="$(awk -F ':=' '$1 ~ /^PKG_RELEASE[[:space:]]*$/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$upstream_makefile")"
@@ -240,19 +241,25 @@ jobs:
           fi
 
           custom_release="$(sed -n 's/^S0FTER_RELEASE:=//p' Makefile)"
-          if [[ ! "$custom_release" =~ ^[0-9]+$ ]]; then
-            echo "::error::S0FTER_RELEASE must be a positive integer."
+          pr_release="$(sed -n 's/^S0FTER_PR_RELEASE:=//p' Makefile)"
+          if [[ ! "$custom_release" =~ ^[0-9]+$ ]] || [[ ! "$pr_release" =~ ^[0-9]+$ ]]; then
+            echo "::error::S0FTER_RELEASE and S0FTER_PR_RELEASE must be positive integers."
             exit 1
+          fi
+
+          effective_release="r${custom_release}"
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            effective_release="${effective_release}.${pr_release}"
           fi
 
           sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=$upstream_version/" Makefile
           sed -i "s/^UPSTREAM_PKG_RELEASE:=.*/UPSTREAM_PKG_RELEASE:=$upstream_release/" Makefile
-          sed -i "s|^PKG_RELEASE:=.*|PKG_RELEASE:=${upstream_release}.s0fter-r${custom_release}|" Makefile
+          sed -i "s|^PKG_RELEASE:=.*|PKG_RELEASE:=${upstream_release}.s0fter-${effective_release}|" Makefile
 
           echo "Upstream version: $upstream_version"
           echo "Upstream release: $upstream_release"
-          echo "S0fter release: $custom_release"
-          echo "Effective package release: ${upstream_release}.s0fter-r${custom_release}"
+          echo "S0fter release: $effective_release"
+          echo "Effective package release: ${upstream_release}.s0fter-${effective_release}"
 
       - name: Set up LuCI feed structure
         run: |
@@ -304,7 +311,11 @@ jobs:
               case "$base" in
                 "${PKG_NAME}"*|"luci-i18n-${I18N_PREFIX}"*)
                   if [[ "$base" == "${PKG_NAME}"* ]]; then
-                    out="${PKG_NAME}-${PKG_VERSION}-${REL}.${ext}"
+                    if [[ "${ext}" == "ipk" && "${GITHUB_REF}" == "refs/heads/master" ]]; then
+                      out="${PKG_NAME}-${PKG_VERSION}-${REL}_all.${ext}"
+                    else
+                      out="${PKG_NAME}-${PKG_VERSION}-${REL}.${ext}"
+                    fi
                   else
                     out="${base%.*}.${ext}"
                   fi

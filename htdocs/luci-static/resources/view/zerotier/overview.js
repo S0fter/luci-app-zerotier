@@ -22,7 +22,14 @@ const TOPOLOGY_LAYOUT = {
 	aliasEditorMinHeight: '2.5em',
 	peerCardRadius: 8,
 	squareCardRadius: 3,
-	peerTitleLeftOffset: 30,
+	peerTitleLeftOffset: 38,
+	deviceIconSize: 24,
+	deviceIconOffsetX: 6,
+	deviceIconOffsetY: 5,
+	networkIconSize: 32,
+	networkIconOffsetX: 8,
+	networkIconOffsetY: 8,
+	networkTitleLeftOffset: 48,
 	squareTitleLeftOffset: 16,
 	localBadgeColor: '#527da5',
 	networkBadgeColor: '#477d65',
@@ -59,9 +66,9 @@ const TOPOLOGY_LAYOUT = {
 	titleLeftOffset: 30,
 	titleTopOffset: 22,
 	detailLeftOffset: 16,
-	dotOffsetX: 17,
-	dotOffsetY: 18,
-	dotRadius: 5,
+	dotOffsetX: 28,
+	dotOffsetY: 27,
+	dotRadius: 4,
 	cardStrokeWidth: 1.5,
 	linkStrokeWidth: 2,
 	peerIpOffsetX: 30,
@@ -91,6 +98,87 @@ const TOPOLOGY_LAYOUT = {
 	networkIfaceGap: 4
 };
 
+
+const DEVICE_ICON_NAMES = [
+	_('ZeroTier default'), _('Android'), _('Apple'), _('TV'),
+	_('TV box / gadget'), _('Notebook'), _('Desktop'),
+	_('WiFi'), _('Router'), _('Router'), _('Router'), _('NAS / Server')
+];
+
+function makeDeviceIcon(index, size) {
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(ns, 'svg');
+	const n = Number.isInteger(Number(index)) && Number(index) >= 0 && Number(index) <= 11 ? Number(index) : 0;
+	const dimension = size || 24;
+	svg.setAttribute('viewBox', n === 0 ? '0 0 90 90' : '0 0 24 24');
+	svg.setAttribute('width', dimension);
+	svg.setAttribute('height', dimension);
+	svg.setAttribute('aria-hidden', 'true');
+	svg.style.display = 'block';
+	svg.style.flex = '0 0 auto';
+
+	if (n === 0) {
+		const logo = document.createElementNS(ns, 'path');
+		logo.setAttribute('fill', 'currentColor');
+		logo.setAttribute('d', 'M80 11v3H46.5l.001 7.045C59.333 21.821 69.5 32.473 69.5 45.5S59.333 69.18 46.501 69.955L46.5 81h-3V69.955c-12.832-.775-23-11.428-23-24.455s10.168-23.68 23-24.455V14H10v-3zM23.5 45.5c0 11.37 8.826 20.679 20 21.449V24.05c-11.174.77-20 10.079-20 21.449Zm23-21.448v42.896c11.175-.77 20-10.078 20-21.448s-8.825-20.678-20-21.448');
+		svg.appendChild(logo);
+		return svg;
+	}
+
+	const paths = [
+		[],
+		['M5 10a7 7 0 0 1 14 0H5Z', 'M6 11v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5', 'M4 12v4', 'M20 12v4', 'M8 5L6 2.8', 'M16 5l2-2.2', 'M9 18v3', 'M15 18v3'],
+		['M12 7c-1.2-2.1-4.1-2.3-5.8-.5-2.4 2.5-.8 8.1 1.4 11 1.2 1.6 2.4 1.8 4.4.8 1.8 1 3.1.8 4.3-.8 1.2-1.6 2.2-4 2.3-5.7-2.5-.5-3.5-3.6-1.4-5.5-2.1-2-4.2-1.5-5.2.7Z', 'M13 5c.1-2 1.4-3 3.2-3'],
+		['M3 4.5h18v12H3z', 'M8 21h8', 'M12 16.5V21', 'M7 8h10', 'M8 11h8'],
+		['M5 7.5h14a3 3 0 0 1 2.8 4.1l-1.2 3.1a3 3 0 0 1-4.5 1.3L13.5 14h-3l-2.6 2a3 3 0 0 1-4.5-1.3l-1.2-3.1A3 3 0 0 1 5 7.5Z', 'M7 10v4', 'M5 12h4', 'M16.5 10.5h.1', 'M18.5 13h.1'],
+		['M5 15L0 7L2.5 5.5L10 16', 'M5 15L22 18.5L20 21L3 18Z'],
+		['M2.5 4.5h14v11h-14z', 'M6 19h7', 'M9.5 15.5V19', 'M19 7h3v14h-3z', 'M20.5 10h.1', 'M20.5 13h.1', 'M20.5 16h.1'],
+		['M12 3v2', 'M7 7a7 7 0 0 1 10 0', 'M4.5 4.5a10.5 10.5 0 0 1 15 0', 'M9.5 10a3.5 3.5 0 0 1 5 0', 'M12 14.5h.1'],
+		['M6 3V12', 'M18 3V12', 'M3 12h18v8H3z', 'M7 15h.1', 'M12 15h.1', 'M17 15h.1'],
+		['M12 2.5V12', 'M2.6 5L8.5 12', 'M21.4 5L15.5 12', 'M5.5 12.5h13a2.5 2.5 0 0 1 2.5 2.5v2.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5V15a2.5 2.5 0 0 1 2.5-2.5Z', 'M8 16h.1', 'M12 16h.1', 'M16 16h.1'],
+		['M4 13L1.5 5', 'M8 13L6.5 2.5', 'M16 13L17.5 3', 'M20 13L22 6', 'M3 13h18v7H3z', 'M7 16h.1', 'M12 16h.1', 'M17 16h.1'],
+		['M4 3h16v18H4z', 'M7 6h10v4H7z', 'M7 12h10v4H7z', 'M7 18h2', 'M12 18h2', 'M17 7h.1', 'M17 13h.1']
+	];
+	const group = document.createElementNS(ns, 'g');
+	group.setAttribute('fill', 'none');
+	group.setAttribute('stroke', 'currentColor');
+	group.setAttribute('stroke-width', '1.65');
+	group.setAttribute('stroke-linecap', 'round');
+	group.setAttribute('stroke-linejoin', 'round');
+	paths[n].forEach(function(d) {
+		const path = document.createElementNS(ns, 'path');
+		path.setAttribute('d', d);
+		group.appendChild(path);
+	});
+	svg.appendChild(group);
+	return svg;
+}
+
+function makeNetworkIcon(index, size) {
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = makeDeviceIcon(0, size || 32);
+	if (index < 1 || index > 9)
+		return svg;
+	const badge = document.createElementNS(ns, 'circle');
+	badge.setAttribute('cx', '73');
+	badge.setAttribute('cy', '73');
+	badge.setAttribute('r', '14.5');
+	badge.setAttribute('fill', '#ffffff');
+	badge.setAttribute('stroke', '#000000');
+	badge.setAttribute('stroke-width', '2');
+	const number = document.createElementNS(ns, 'text');
+	number.setAttribute('x', '73');
+	number.setAttribute('y', '78');
+	number.setAttribute('fill', '#000000');
+	number.setAttribute('font-size', '17');
+	number.setAttribute('font-weight', '700');
+	number.setAttribute('text-anchor', 'middle');
+	number.textContent = String(index);
+	svg.appendChild(badge);
+	svg.appendChild(number);
+	return svg;
+}
+
 const callGetFeatures = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'getFeatures',
@@ -109,10 +197,42 @@ const callGetPeers = rpc.declare({
 	expect: { '': {} }
 });
 
+const callGetVersion = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'getVersion',
+	expect: { '': {} }
+});
+
+const callGetEvents = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'getEvents',
+	expect: { '': {} }
+});
+
+const callClearEvents = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'clearEvents',
+	expect: { '': {} }
+});
+
 const callPingPeer = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'pingPeer',
 	params: [ 'node', 'ip' ],
+	expect: { '': {} }
+});
+
+const callPingPeers = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'pingPeers',
+	params: [ 'targets' ],
+	expect: { '': {} }
+});
+
+const callProbeNeighbors = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'probeNeighbors',
+	params: [ 'targets' ],
 	expect: { '': {} }
 });
 
@@ -132,7 +252,7 @@ const callGetDevices = rpc.declare({
 const callSetDevice = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'setDevice',
-	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6' ],
+	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6', 'icon_index' ],
 	expect: { '': {} }
 });
 
@@ -142,6 +262,22 @@ function hasFeature(features, id) {
 
 function hasNetworkId(id) {
 	return typeof id === 'string' && id.trim() !== '';
+}
+
+function validateIPv4Address(value) {
+	if (!value)
+		return '';
+
+	const parts = value.split('.');
+	if (parts.length !== 4)
+		return _('Enter a valid IPv4 address (four numbers from 0 to 255).');
+
+	for (let i = 0; i < parts.length; i++) {
+		if (!/^[0-9]{1,3}$/.test(parts[i]) || Number(parts[i]) > 255)
+			return _('Each IPv4 octet must be between 0 and 255.');
+	}
+
+	return '';
 }
 
 function validateAbsolutePath(section_id, value) {
@@ -391,42 +527,36 @@ return view.extend({
 			const list = res.zerotier?.peers;
 			const data = Array.isArray(list) ? list : [];
 			this._lastPeers = data;
-			const previous = this._peerSnapshot;
-			const current = {};
-			const events = this._peerEvents || (this._peerEvents = []);
-			function addPeerEvent(peer, message) {
-				const name = peer.alias || peer.address || _('Unknown peer');
-				events.unshift({ time: new Date().toLocaleTimeString(), text: name + ': ' + message });
-				if (events.length > 20)
-					events.length = 20;
-			}
-			data.forEach(function(peer) {
-				const id = peer.address;
-				current[id] = { address: id, link: peer.link, path_active: peer.path_active === true, alias: peer.alias || '' };
-				if (!previous)
-					return;
-				const old = previous[id];
-				if (!old) {
-					addPeerEvent(peer, _('observed by this node'));
-					return;
-				}
-				if (old.link !== peer.link && peer.link)
-					addPeerEvent(peer, _('link changed from %s to %s').format(old.link, peer.link));
-				if (old.path_active !== (peer.path_active === true))
-					addPeerEvent(peer, peer.path_active ? _('active path restored') : _('active path lost'));
-			});
-			if (previous) {
-				Object.keys(previous).forEach(function(id) {
-					if (!current[id])
-						addPeerEvent(previous[id], _('no longer reported by the local peer list'));
-				});
-			}
-			this._peerSnapshot = current;
-			this.refreshEvents();
+			return callGetEvents().then(L.bind(function(eventRes) {
+				const eventList = eventRes?.zerotier?.events;
+				const eventSeen = {};
+				this._peerEvents = (Array.isArray(eventList) ? eventList : []).slice().reverse().map(function(line) {
+					const value = String(line || '');
+					const split = value.indexOf('\t');
+					let time = split >= 0 ? value.slice(0, split) : '';
+					let text = split >= 0 ? value.slice(split + 1) : value;
+					if (time === 'SYSLOG' || text.indexOf('logread: ') === 0) {
+						if (text.indexOf('logread: ') === 0)
+							text = text.slice(9);
+						const match = text.match(/^(?:[A-Za-z]{3} )?([A-Za-z]{3}) ([0-9]{1,2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) ([0-9]{4}) (.*)$/);
+						if (match) {
+							const months = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
+							time = match[4] + '-' + (months[match[1]] || '01') + '-' + match[2].padStart(2, '0') + ' ' + match[3];
+							text = match[5];
+						}
+					}
+					const key = time + '\t' + text;
+					if (eventSeen[key])
+						return null;
+					eventSeen[key] = true;
+					return { time: time, text: text };
+				}).filter(Boolean);
+				this.refreshEvents();
 			if (container.offsetParent !== null) {
 				const content = this.renderPeers(data);
 				container.replaceChildren(content);
 			}
+		}, this));
 		}, this)).catch(L.bind(function(err) {
 			if (!this._peerErrLogged) {
 				this._peerErrLogged = true;
@@ -437,25 +567,51 @@ return view.extend({
 
 
 	renderEvents() {
+		const self = this;
 		const events = this._peerEvents || [];
 		const rows = events.map(function(event) {
 			return E('tr', { class: 'tr' }, [
-				E('td', { class: 'td left', style: 'white-space:nowrap;width:7em' }, event.time),
+				E('td', { class: 'td left', style: 'white-space:nowrap;width:12em' }, event.time),
 				E('td', { class: 'td left' }, event.text)
 			]);
 		});
 		const content = events.length ? E('table', { class: 'table' }, rows) :
-			E('div', { style: 'padding:0.75em' }, _('No peer changes observed yet.'));
+			E('div', { style: 'padding:0.75em' }, _('No events recorded yet.'));
+		const clearButton = E('button', {
+			'class': 'btn cbi-button cbi-button-neutral',
+			'type': 'button',
+			'click': function() {
+				if (!events.length || !confirm(_('Clear all recent events?')))
+					return;
+				clearButton.disabled = true;
+				callClearEvents().then(function(res) {
+					const result = res?.zerotier || res || {};
+					if (result.error || result.result === 0)
+						throw new Error(result.error || _('Unable to clear events'));
+					self._peerEvents = [];
+					self.refreshEvents();
+				}).catch(function(err) {
+					clearButton.disabled = false;
+					ui.addNotification(null, E('p', {}, _('Failed to clear events: %s').format(err.message || err)), 'error');
+				});
+			}
+		}, _('Clear'));
+		clearButton.disabled = !events.length;
 		return E('div', {}, [
-			E('h3', {}, _('Recent peer events (this session)')),
-			E('div', { class: 'cbi-map-descr' },
-				_('Peer link and path changes observed by this router during the current LuCI session.')),
+			E('div', {
+				'style': 'display:flex;align-items:center;justify-content:space-between;gap:0.75em;margin-bottom:0.5em'
+			}, [
+				E('h3', { 'style': 'margin:0' }, _('Recent events')),
+				clearButton
+			]),
+			E('div', { class: 'cbi-map-descr', style: 'margin-bottom:0.8em' },
+				_('Peer link/path changes and ZeroTier-related system messages recorded on this router.')),
 			E('div', {
 				'class': 'zt-events-scroll',
-				'style': 'max-height:420px;overflow-y:auto;border:1px solid var(--border-color-medium);border-radius:6px'
+				'style': 'max-height:420px;overflow-y:auto;border-top:1px solid var(--dark-primary);border-bottom:1px solid var(--dark-primary)'
 			}, content),
-			E('div', { class: 'cbi-map-descr', style: 'opacity:0.75;margin-top:0.5em' },
-				_('A peer missing from the local list is not necessarily offline; the service reports recently active peers only. Events are kept in memory and reset when this page is reloaded.'))
+			E('div', { class: 'cbi-map-descr', style: 'opacity:0.75;margin-top:0.8em' },
+				_('A peer missing from the local list is not necessarily offline. The event log is stored in /tmp and is cleared on reboot; only changes observed during polling are recorded.'))
 		]);
 	},
 
@@ -476,16 +632,54 @@ return view.extend({
 		const self = this;
 		const current = device || {};
 		const index = current.index || '001';
-		const name = E('input', { type: 'text', class: 'cbi-input-text', value: current.name || '', maxlength: 64 });
-		const id = E('input', { type: 'text', class: 'cbi-input-text', value: current.id || '', maxlength: 10 });
-		const ipv4 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv4 || '', maxlength: 64 });
-		const ipv6 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv6 || '', maxlength: 64 });
+		const name = E('input', { type: 'text', class: 'cbi-input-text', value: current.name || '', maxlength: 64, autocomplete: 'organization-title', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
+		const id = E('input', { type: 'text', class: 'cbi-input-text', value: current.id || '', maxlength: 10, autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
+		const ipv4 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv4 || '', maxlength: 64, autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true', inputmode: 'decimal' });
+		const ipv6 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv6 || '', maxlength: 64, autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
+		const ipv4Error = E('div', { style: 'display:none;color:var(--error-color-high,#c44);font-size:0.9em;margin-top:0.25em' });
+		function updateIPv4Validation() {
+			const message = validateIPv4Address(ipv4.value.trim());
+			ipv4Error.textContent = message;
+			ipv4Error.style.display = message ? '' : 'none';
+			ipv4.setAttribute('aria-invalid', message ? 'true' : 'false');
+			return !message;
+		}
+		ipv4.addEventListener('input', updateIPv4Validation);
+		const currentIcon = current.icon_index ?? 0;
+		let selectedIcon = Number.isInteger(Number(currentIcon)) && Number(currentIcon) >= 0 && Number(currentIcon) <= 11 ? Number(currentIcon) : 0;
+		const iconPicker = E('div', { style: 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4em' });
+		const iconButtons = [];
+		DEVICE_ICON_NAMES.forEach(function(label, iconIndex) {
+			const button = E('button', {
+				'type': 'button',
+				'class': 'btn cbi-button cbi-button-neutral',
+				'style': 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.25em;min-width:0;min-height:4.5em;padding:0.35em;border:1px solid ' + (selectedIcon === iconIndex ? 'var(--primary-color-high,#527da5)' : 'var(--border-color-medium,currentColor)') + ';background:' + (selectedIcon === iconIndex ? 'var(--background-color-high,rgba(82,125,165,0.12))' : 'transparent'),
+				'title': label,
+				'aria-pressed': selectedIcon === iconIndex ? 'true' : 'false',
+				'click': function() {
+					selectedIcon = iconIndex;
+					iconButtons.forEach(function(item, itemIndex) {
+						const active = itemIndex === selectedIcon;
+						item.style.borderColor = active ? 'var(--primary-color-high,#527da5)' : 'var(--border-color-medium,currentColor)';
+						item.style.background = active ? 'var(--background-color-high,rgba(82,125,165,0.12))' : 'transparent';
+						item.setAttribute('aria-pressed', active ? 'true' : 'false');
+					});
+				}
+			}, [ makeDeviceIcon(iconIndex, 24), E('span', { style: 'font-size:0.75em;line-height:1.2;text-align:center;overflow-wrap:anywhere' }, label) ]);
+			iconButtons.push(button);
+			iconPicker.appendChild(button);
+		});
 		const save = E('button', {
 			class: 'btn cbi-button cbi-button-positive',
+			type: 'button',
 			click: function() {
+				if (!updateIPv4Validation()) {
+					ipv4.focus();
+					return;
+				}
 				save.disabled = true;
 				callSetDevice(networkId, index, name.value.trim(), id.value.trim(),
-					ipv4.value.trim(), ipv6.value.trim()).then(function(res) {
+					ipv4.value.trim(), ipv6.value.trim(), String(selectedIcon)).then(function(res) {
 					const result = res?.zerotier || res || {};
 					if (result.error || result.result === 0)
 						throw new Error(result.error || _('Unable to save device'));
@@ -502,7 +696,7 @@ return view.extend({
 			actions.push(E('button', {
 				class: 'btn cbi-button cbi-button-negative',
 				click: function() {
-					callSetDevice(networkId, index, '', '', '', '').then(function(res) {
+					callSetDevice(networkId, index, '', '', '', '', '').then(function(res) {
 						const result = res?.zerotier || res || {};
 						if (result.error || result.result === 0)
 							throw new Error(result.error || _('Unable to remove device'));
@@ -518,8 +712,9 @@ return view.extend({
 		ui.showModal(device ? _('Edit device') : _('Add device'), [
 			E('div', { class: 'cbi-section' }, [
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('Name')), E('div', { class: 'cbi-value-field' }, name) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('Icon')), E('div', { class: 'cbi-value-field' }, iconPicker) ]),
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('ZeroTier node ID')), E('div', { class: 'cbi-value-field' }, id) ]),
-				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv4 address')), E('div', { class: 'cbi-value-field' }, ipv4) ]),
+				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv4 address')), E('div', { class: 'cbi-value-field' }, [ipv4, ipv4Error]) ]),
 				E('div', { class: 'cbi-value' }, [ E('label', { class: 'cbi-value-title' }, _('IPv6 address')), E('div', { class: 'cbi-value-field' }, ipv6) ])
 			]),
 			E('div', { class: 'right' }, actions)
@@ -547,7 +742,7 @@ return view.extend({
 					E('div', {
 						style: 'flex:1;min-width:0;overflow-wrap:anywhere'
 				}, [
-						E('div', { style: 'font-weight:600' }, (device.name || _('Unnamed device')) + ' {' + device.id + '}'),
+						E('div', { style: 'display:flex;align-items:center;gap:0.45em;font-weight:600' }, [ makeDeviceIcon(device.icon_index ?? 0, 20), E('span', {}, (device.name || _('Unnamed device')) + ' {' + device.id + '}') ]),
 						E('div', { style: 'font-size:0.9em;color:var(--text-color-medium,currentColor);margin-top:0.2em' },
 							[device.ipv4 || '', device.ipv6 ? ' / ' + device.ipv6 : ''])
 					]),
@@ -563,13 +758,15 @@ return view.extend({
 			let next = 1;
 			while (next <= 999 && used[('00' + next).slice(-3)])
 				next++;
-			const add = E('button', {
+			const addAttrs = {
 				class: 'btn cbi-button cbi-button-add',
-				disabled: next > 999,
 				click: function() {
 					self.showDeviceEditor(networkId, { index: ('00' + next).slice(-3) });
 				}
-			}, _('Add device'));
+			};
+			if (next > 999)
+				addAttrs.disabled = 'disabled';
+			const add = E('button', addAttrs, _('Add device'));
 			sections.push(E('div', {
 				class: 'cbi-section',
 				style: 'padding:0.25em 0 0.75em;margin-bottom:1em;border-bottom:1px solid var(--border-color-medium,currentColor)'
@@ -597,6 +794,7 @@ return view.extend({
 		const deviceList = Array.isArray(devices) ? devices : [];
 		const pingResults = this._pingResults || (this._pingResults = {});
 		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
+		const cardChecks = this._cardChecks || {};
 		const self = this;
 		const nodeText = String(nodeInfo || '');
 		const nodeId = (nodeText.match(/^[0-9a-f]{10}/i) || [])[0] || _('Unavailable');
@@ -749,6 +947,7 @@ return view.extend({
 			const isNetwork = kind === 'network';
 			const isPeer = kind === 'peer';
 			const peerId = isPeer ? String(item.address || '') : '';
+			const localNodeId = nodeId;
 			const title = isPeer ?
 				(item.alias || _('Unknown')) + '  {' + peerId + '}' :
 				(item.name || _('Unnamed network')) + '  {' + String(item.network_id || '') + '}';
@@ -756,6 +955,9 @@ return view.extend({
 				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
 			const member = isPeer ? deviceList.find(function(device) {
 				return String(device.id || '').toLowerCase() === peerId.toLowerCase();
+			}) : null;
+			const localMember = kind === 'local' ? deviceList.find(function(device) {
+				return String(device.id || '').toLowerCase() === localNodeId.toLowerCase();
 			}) : null;
 			function isLinkLocalIPv6(address) {
 				const host = String(address || '').replace(/\/[0-9]+$/, '').trim();
@@ -787,7 +989,7 @@ return view.extend({
 			const knownIPv4s = isPeer ? makeAddressRows(4, member?.ipv4 || item.ipv4 || '') : [];
 			const knownIPv6s = isPeer ? makeAddressRows(6, member?.ipv6 || item.ipv6 || '') : [];
 			const maxChars = density === 'comfortable' ? L.titleCharsComfortable : L.titleCharsCompact;
-			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isNetwork ? Math.max(18, maxChars - 10) : maxChars);
+			const titleLines = wrapText(title, isPeer && item.role ? L.peerTitleCharsWithRole : isPeer ? maxChars - 1 : isNetwork ? Math.max(12, maxChars - 17) : maxChars);
 			const detailMaxChars = density === 'comfortable' ? L.detailCharsComfortable : L.detailCharsCompact;
 			let detailRows;
 			let state;
@@ -840,6 +1042,9 @@ return view.extend({
 				localAddresses: networkAddresses,
 				peerId: isPeer ? peerId : null,
 				alias: isPeer ? (item.alias || '') : '',
+				iconIndex: isNetwork ? (index < 9 ? index + 1 : 0) :
+					isPeer ? (member?.icon_index ?? item.icon_index ?? 0) :
+					kind === 'local' ? (localMember?.icon_index ?? 0) : 0,
 				role: role,
 				status: isNetwork ? status : '',
 				iface: isNetwork ? (item.device_name || '') : '',
@@ -855,25 +1060,70 @@ return view.extend({
 			const warning = card.state === 'warn';
 			const stroke = card.offline ? 'var(--border-color-medium, #999)' :
 				isLocal ? 'var(--primary-color-high, #527da5)' :
-				warning ? 'var(--warn-color-high, currentColor)' :
-				card.state === false ? 'var(--error-color-high, currentColor)' :
+				card.state === true ? 'var(--success-color-high, #299d55)' :
+				warning ? 'var(--warn-color-high, #c58b22)' :
+				card.state === false ? 'var(--error-color-high, #c44)' :
 				'var(--border-color-medium, currentColor)';
-			const dot = card.state === true ? 'var(--success-color-high, currentColor)' :
-				warning ? 'var(--warn-color-high, currentColor)' :
-				card.state === false ? 'var(--error-color-high, currentColor)' :
-				'var(--text-color-medium, currentColor)';
+			const dot = card.state === true ? 'var(--success-color-high, #299d55)' :
+				warning ? 'var(--warn-color-high, #c58b22)' :
+				card.state === false ? 'var(--error-color-high, #c44)' :
+				'var(--text-color-medium, #888)';
+			const peerCheckItems = card.peerId ? Object.keys(cardChecks).filter(function(key) {
+				return key.indexOf(card.peerId + '|') === 0;
+				}).map(function(key) { return cardChecks[key]; }) : [];
+			const peerChecks = peerCheckItems.reduce(function(result, item) {
+				if (item.ping != null) result.ping = item.ping;
+				if (item.nud) result.nud = item.nud;
+				return result;
+			}, {});
+			const checkRunning = peerCheckItems.some(function(item) {
+				return item.ping === 'running' || item.nud === 'running';
+			});
+			const checkFailed = peerCheckItems.some(function(item) {
+				return item.nud === 'FAILED' || item.nud === 'ERROR' || item.ping === false;
+			});
+			const checkPassed = peerCheckItems.some(function(item) {
+				return item.nud === 'REACHABLE' || item.nud === 'STALE' ||
+					item.nud === 'DELAY' || item.ping === true;
+			});
+			const cardFill = checkRunning ? 'var(--warn-color-low, rgba(197,139,34,0.16))' :
+				checkFailed ? 'var(--error-color-low, rgba(196,68,68,0.12))' :
+				checkPassed ? 'var(--success-color-low, rgba(41,157,85,0.12))' :
+				'var(--background-color-high, transparent)';
 			const cardRect = svgElement('rect', {
 				x: card.x, y: card.y, width: card.width, height: card.height,
 				rx: isPeer ? L.peerCardRadius : (card.kind === 'network' ? 16 : L.squareCardRadius),
-				fill: 'var(--background-color-high, transparent)',
+				fill: cardFill,
 				stroke: stroke, 'stroke-width': L.cardStrokeWidth,
 				'stroke-dasharray': card.offline ? '5 4' : null
 			}, null);
+			if (peerChecks) {
+				const parts = [];
+				if (peerChecks.ping != null && peerChecks.ping !== 'running')
+					parts.push('ICMP: ' + (peerChecks.ping ? 'reply' : 'no reply'));
+				if (peerChecks.nud && peerChecks.nud !== 'running')
+					parts.push('NUD: ' + peerChecks.nud);
+				if (parts.length)
+					cardRect.appendChild(svgElement('title', {}, parts.join(' | ')));
+			}
 			group.appendChild(cardRect);
-			if (isPeer) {
-				group.appendChild(svgElement('circle', {
-					cx: card.x + L.dotOffsetX, cy: card.y + L.dotOffsetY, r: L.dotRadius, fill: dot
-				}, null));
+			if (card.kind === 'network') {
+				const networkIcon = makeNetworkIcon(card.iconIndex, L.networkIconSize);
+				networkIcon.setAttribute('x', card.x + L.networkIconOffsetX);
+				networkIcon.setAttribute('y', card.y + L.networkIconOffsetY);
+				group.appendChild(networkIcon);
+			}
+			else if (isPeer || isLocal) {
+				const deviceIcon = makeDeviceIcon(card.iconIndex, L.deviceIconSize);
+				deviceIcon.setAttribute('x', card.x + L.deviceIconOffsetX);
+				deviceIcon.setAttribute('y', card.y + L.deviceIconOffsetY);
+				group.appendChild(deviceIcon);
+				if (isPeer) {
+					group.appendChild(svgElement('circle', {
+						cx: card.x + L.dotOffsetX, cy: card.y + L.dotOffsetY, r: L.dotRadius, fill: dot,
+						stroke: 'var(--background-color-high,#fff)', 'stroke-width': 1
+					}, null));
+				}
 			}
 			let badgeText = '';
 			let badgeColor = '';
@@ -916,7 +1166,8 @@ return view.extend({
 					'text-anchor': 'middle'
 				}, badgeText));
 			}
-			const titleX = card.x + (isPeer ? L.peerTitleLeftOffset : L.squareTitleLeftOffset);
+			const titleX = card.x + (isPeer || isLocal ? L.peerTitleLeftOffset :
+				card.kind === 'network' ? L.networkTitleLeftOffset : L.squareTitleLeftOffset);
 			const titleElement = addText(group, titleX, card.y + L.titleTopOffset, card.titleLines, {
 				fill: 'var(--text-color-high, currentColor)',
 				'font-size': titleFont, 'font-weight': card.peerId && (!card.alias || card.alias === _('Unknown')) ? 400 : 600,
@@ -934,7 +1185,7 @@ return view.extend({
 			const addressStartY = card.y + L.cardTextTopOffset + card.titleLines.length * titleLineHeight;
 			if (card.iface) {
 				group.appendChild(svgElement('text', {
-					x: card.x + L.squareTitleLeftOffset,
+					x: card.x + L.networkTitleLeftOffset,
 					y: card.y + card.height - 9,
 					fill: 'var(--text-color-medium, currentColor)',
 					'font-size': detailFont - 1,
@@ -1020,9 +1271,9 @@ return view.extend({
 							}).catch(function(err) {
 								pingResults[key] = { received: 0, error: true, message: String(err.message || err) };
 							}).finally(function() {
-								delete pingInFlight[key];
-								self.redrawTopology();
-							});
+				delete pingInFlight[key];
+				self.redrawTopology();
+			});
 						});
 						addressText.appendChild(span);
 					});
@@ -1059,6 +1310,15 @@ return view.extend({
 				}, detailLineHeight);
 				detailY += detailLineHeight;
 			});
+			if (isLocal && card.version) {
+				group.appendChild(svgElement('text', {
+					x: card.x + card.width - L.pingStatsRightOffset,
+					y: card.y + card.height - 8,
+					fill: 'var(--text-color-medium, currentColor)',
+					'font-size': detailFont - 2,
+					'text-anchor': 'end'
+				}, 'ZT: ' + card.version));
+			}
 			(card.detailRows || []).forEach(function(row) {
 				const lines = Array.isArray(row) ? row : row.lines;
 				const fontSize = !Array.isArray(row) && row.path ? detailFont - L.pathFontSizeReduction :
@@ -1097,7 +1357,7 @@ return view.extend({
 		}).map(function(device) {
 			
 			return { address: device.id, alias: device.name, ip_address: device.ipv4 || '',
-				ipv4: device.ipv4 || '', ipv6: device.ipv6 || '', offline: true };
+				ipv4: device.ipv4 || '', ipv6: device.ipv6 || '', icon_index: device.icon_index ?? 0, offline: true };
 		});
 		const peerCards = peerList.map(function(item, index) {
 			return makeCard(item, 'peer', index);
@@ -1118,11 +1378,15 @@ return view.extend({
 		const localDetailRows = [];
 		const localHeight = Math.max(density === 'comfortable' ? L.localCardMinHeightComfortable : L.localCardMinHeightCompact,
 			L.cardBaseHeight + localTitleLines.length * titleLineHeight +
-			(localAddresses.length + localDetailRows.reduce(function(total, row) { return total + row.length; }, 0)) * detailLineHeight);
+			localAddresses.length * detailLineHeight);
 		const localCard = {
 			x: centerX, y: 0, width: nodeWidth, height: localHeight,
+			iconIndex: (deviceList.find(function(device) {
+				return String(device.id || '').toLowerCase() === nodeId.toLowerCase();
+			}) || {}).icon_index ?? 0,
 			titleLines: localTitleLines,
 			detailRows: localDetailRows,
+			version: this._ztVersion || '',
 			localAddresses: localAddresses,
 			kind: 'local',
 			key: 'local'
@@ -1171,18 +1435,45 @@ return view.extend({
 		const note = E('div', { class: 'cbi-map-descr' }, [
 			_('Known ZeroTier peers are shown separately from joined networks. They are local VL1 observations, not confirmed network members.'),
 			' ',
-			_('Known observed IPv4 and IPv6 addresses are shown in green. Click an address to run 4 pings; the result shows replies and average latency. Click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
+			_('Known observed IPv4 and IPv6 addresses are shown in green. Use Check to test known peer addresses and show replies and average latency. Click an address to test it individually, or click a peer name to assign or remove a local alias. Peer and path status are observations from this router only.')
 		]);
+		const checkButton = E('button', {
+			class: 'btn cbi-button cbi-button-action',
+			type: 'button',
+			style: 'align-self:center',
+			click: function() {
+				checkButton.disabled = true;
+				self.checkDevices().finally(function() {
+					checkButton.disabled = false;
+				});
+			}
+		}, _('Check'));
+		const discoverButton = E('button', {
+			class: 'btn cbi-button cbi-button-action',
+			type: 'button',
+			title: 'Trigger Linux neighbor discovery',
+			style: 'align-self:center',
+			click: function() {
+				discoverButton.disabled = true;
+				self.discoverDevices().finally(function() {
+					discoverButton.disabled = false;
+				});
+			}
+		}, 'NUD');
 		const manageButton = E('button', {
 			class: 'btn cbi-button cbi-button-action',
-			style: 'justify-self:center;align-self:center',
+			type: 'button',
+			style: 'align-self:center;margin-left:auto',
 			click: function() { self.showDevicesManager(networkList, deviceList); }
 		}, _('Manage configured devices'));
+		const deviceActions = E('div', {
+			style: 'display:flex;align-items:center;gap:0.5em;width:100%'
+		}, [ checkButton, discoverButton, E('div', { style: 'flex:1' }), manageButton ]);
 		const columnHeaders = E('div', {
 			style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:' + (L.columnGap / width * 100) + '%;padding:0 ' + (L.outerGap / width * 100) + '%;width:100%;box-sizing:border-box;align-items:center;margin-bottom:0.1em'
 		}, [
 			E('div', { style: 'text-align:center;font-size:' + (titleFont + L.columnHeaderFontIncrease) + 'px;font-weight:600' }, _('Joined networks')),
-			manageButton,
+			deviceActions,
 			E('div', { style: 'text-align:center;font-size:' + (titleFont + L.columnHeaderFontIncrease) + 'px;font-weight:600' }, _('Known peers'))
 		]);
 		const topologyFrame = E('div', {
@@ -1197,6 +1488,188 @@ return view.extend({
 			const data = this._topologyData;
 			container.replaceChildren(this.renderTopology(data.networks, data.peers, data.node, data.devices));
 		}
+	},
+
+	discoverDevices() {
+		const data = this._topologyData || {};
+		const peers = Array.isArray(data.peers) ? data.peers : [];
+		const devices = Array.isArray(data.devices) ? data.devices : [];
+		const targets = [];
+		const seen = {};
+
+		function addTarget(node, address) {
+			const ip = String(address || '').replace(/\/[0-9]+$/, '').trim();
+			if (!/^[0-9a-fA-F:.]+$/.test(ip) || ip.length > 45)
+				return;
+			if (ip.indexOf(':') >= 0 && /^fe[89ab][0-9a-f]:/i.test(ip))
+				return;
+			const key = node + '|' + ip;
+			if (seen[key] || targets.length >= 16)
+				return;
+			seen[key] = true;
+			targets.push(node + '\t' + ip);
+		}
+
+		peers.forEach(function(peer) {
+			const node = String(peer.address || '').trim();
+			if (!/^[0-9a-fA-F]{10}$/.test(node))
+				return;
+			String(peer.ip_address || '').split(',').forEach(function(entry) {
+				const match = entry.match(/^\s*([0-9a-fA-F:.]+)(?:\/[0-9]+)?\s*\[/);
+				if (match)
+					addTarget(node, match[1]);
+			});
+			const member = devices.find(function(device) {
+				return String(device.id || '').toLowerCase() === node.toLowerCase();
+			});
+			if (member) {
+				addTarget(node, member.ipv4);
+				addTarget(node, member.ipv6);
+			}
+		});
+
+		devices.forEach(function(device) {
+			const node = String(device.id || '').trim();
+			if (!/^[0-9a-fA-F]{10}$/.test(node))
+				return;
+			addTarget(node, device.ipv4);
+			addTarget(node, device.ipv6);
+		});
+
+		if (!targets.length) {
+			ui.addNotification(null, E('p', {}, _('No peer IP addresses are available to check.')), 'info');
+			return Promise.resolve();
+		}
+
+		const checks = this._cardChecks || (this._cardChecks = {});
+		targets.forEach(function(target) {
+			const parts = target.split('\t');
+			const key = parts[0] + '|' + parts[1];
+			checks[key] = checks[key] || {};
+			delete checks[key].ping;
+			checks[key].nud = 'running';
+		});
+		this.redrawTopology();
+
+		return callProbeNeighbors(targets.join('\n')).then(L.bind(function(res) {
+			const result = res?.zerotier || res || {};
+			if (result.error || result.result === 0)
+				throw new Error(result.error || _('Device check failed'));
+			const results = Array.isArray(result.results) ? result.results : [];
+			results.forEach(function(item) {
+				const key = item.node + '|' + item.ip;
+				checks[key] = checks[key] || {};
+				checks[key].nud = item.accepted ? (item.state || 'PROBE') : 'ERROR';
+			});
+		}, this)).catch(function(err) {
+			ui.addNotification(null, E('p', {}, _('Device check failed: %s').format(err.message || err)), 'error');
+		}).finally(L.bind(function() {
+			targets.forEach(function(target) {
+				const parts = target.split('\t');
+				const key = parts[0] + '|' + parts[1];
+				if (checks[key] && checks[key].nud === 'running')
+					checks[key].nud = 'UNKNOWN';
+			});
+			this.redrawTopology();
+		}, this));
+	},
+
+	checkDevices() {
+		const data = this._topologyData || {};
+		const peers = Array.isArray(data.peers) ? data.peers : [];
+		const devices = Array.isArray(data.devices) ? data.devices : [];
+		const targets = [];
+		const seen = {};
+
+		function addTarget(node, address) {
+			const ip = String(address || '').replace(/\/[0-9]+$/, '').trim();
+			if (!/^[0-9a-fA-F:.]+$/.test(ip) || ip.length > 45)
+				return;
+			if (ip.indexOf(':') >= 0 && /^fe[89ab][0-9a-f]:/i.test(ip))
+				return;
+			const key = node + '|' + ip;
+			if (seen[key] || targets.length >= 16)
+				return;
+			seen[key] = true;
+			targets.push(node + '\t' + ip);
+		}
+
+		peers.forEach(function(peer) {
+			const node = String(peer.address || '').trim();
+			if (!/^[0-9a-fA-F]{10}$/.test(node))
+				return;
+			String(peer.ip_address || '').split(',').forEach(function(entry) {
+				const match = entry.match(/^\s*([0-9a-fA-F:.]+)(?:\/[0-9]+)?\s*\[/);
+				if (match)
+					addTarget(node, match[1]);
+			});
+			const member = devices.find(function(device) {
+				return String(device.id || '').toLowerCase() === node.toLowerCase();
+			});
+			if (member) {
+				addTarget(node, member.ipv4);
+				addTarget(node, member.ipv6);
+			}
+		});
+
+		devices.forEach(function(device) {
+			const node = String(device.id || '').trim();
+			if (!/^[0-9a-fA-F]{10}$/.test(node))
+				return;
+			addTarget(node, device.ipv4);
+			addTarget(node, device.ipv6);
+		});
+		if (!targets.length) {
+			ui.addNotification(null, E('p', {}, _('No peer IP addresses are available to check.')), 'info');
+			return Promise.resolve();
+		}
+
+		const pingResults = this._pingResults || (this._pingResults = {});
+		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
+		const checks = this._cardChecks || (this._cardChecks = {});
+		targets.forEach(function(target) {
+			const parts = target.split('\t');
+			pingInFlight[parts[0] + '|' + parts[1]] = true;
+			const key = parts[0] + '|' + parts[1];
+			checks[key] = checks[key] || {};
+			delete checks[key].nud;
+			checks[key].ping = 'running';
+		});
+		this.redrawTopology();
+
+		return callPingPeers(targets.join('\n')).then(L.bind(function(res) {
+			const result = res?.zerotier || res || {};
+			if (result.error || result.result === 0)
+				throw new Error(result.error || _('Device check failed'));
+			const results = Array.isArray(result.results) ? result.results : [];
+			results.forEach(function(item) {
+				const key = item.node + '|' + item.ip;
+				pingResults[key] = {
+					received: Number(item.received) || 0,
+					avg: Number(item.avg_ms) || 0
+				};
+				checks[key] = checks[key] || {};
+				checks[key].ping = Number(item.received) > 0;
+			});
+			return new Promise(function(resolve) {
+				window.setTimeout(resolve, 2000);
+			}).then(function() {
+				return this.refreshPeers();
+			}.bind(this)).then(function() {
+				return this.refreshTopology();
+			}.bind(this));
+		}, this)).catch(function(err) {
+			ui.addNotification(null, E('p', {}, _('Device check failed: %s').format(err.message || err)), 'error');
+		}).finally(L.bind(function() {
+			targets.forEach(function(target) {
+				const parts = target.split('\t');
+				delete pingInFlight[parts[0] + '|' + parts[1]];
+				const key = parts[0] + '|' + parts[1];
+				if (checks[key] && checks[key].ping === 'running')
+					checks[key].ping = false;
+			});
+			this.redrawTopology();
+		}, this));
 	},
 
 	refreshTopology() {
@@ -1215,13 +1688,15 @@ return view.extend({
 			callGetNetworks(),
 			peerPromise,
 			this._ztStatus.getServiceStatus(),
-			callGetDevices()
+			callGetDevices(),
+			callGetVersion()
 		]).then(L.bind(function(results) {
 			this._topologyErrLogged = false;
 			const networks = results[0]?.zerotier?.networks;
 			const peers = results[1]?.zerotier?.peers;
 			const node = results[2]?.node || '';
 			const devices = results[3]?.zerotier?.devices || [];
+			this._ztVersion = results[4]?.zerotier?.version || '';
 			this._topologyData = { networks: networks, peers: peers, node: node, devices: devices };
 			container.replaceChildren(this.renderTopology(networks, peers, node, devices));
 		}, this)).catch(L.bind(function(err) {
@@ -1457,7 +1932,7 @@ return view.extend({
 			else if (isTopology)
 				self.refreshTopology();
 			else if (isEvents)
-				self.refreshEvents();
+				self.refreshPeers();
 		}
 
 		tabConfig.addEventListener('click', function(ev) {
@@ -1490,6 +1965,12 @@ return view.extend({
 			m.render()
 		]).then(function(nodes) {
 			panelConfig.appendChild(nodes[1]);
+			const secretInput = panelConfig.querySelector('input[type="password"]');
+			if (secretInput) {
+				secretInput.setAttribute('autocomplete', 'new-password');
+				secretInput.setAttribute('data-lpignore', 'true');
+				secretInput.setAttribute('data-1p-ignore', 'true');
+			}
 
 			if (!self._statusHooked) {
 				self._statusHooked = true;
