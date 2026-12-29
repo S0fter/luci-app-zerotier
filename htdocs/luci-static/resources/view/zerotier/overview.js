@@ -847,7 +847,7 @@ return view.extend({
 		const deviceList = Array.isArray(devices) ? devices : [];
 		if (!this._selectedNetworkId || !networkList.some(function(item) { return item.network_id === this._selectedNetworkId; }, this))
 			this._selectedNetworkId = networkList.length ? networkList[0].network_id : '';
-		const selectedNetworkId = this._selectedNetworkId;
+		const selectedNetworkId = this._selectedNetworkId; // Scope topology operations to the active network.
 		const selectedNetwork = networkList.find(function(item) { return item.network_id === selectedNetworkId; }) || {};
 		const memberList = deviceList.filter(function(device) { return device.network_id === selectedNetworkId; });
 		const peerList = allPeerList.filter(function(peer) { return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(selectedNetworkId) !== -1; }).map(function(peer) {
