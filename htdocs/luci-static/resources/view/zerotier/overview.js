@@ -640,7 +640,6 @@ return view.extend({
 	showDeviceEditor(networkId, device) {
 		const self = this;
 		const current = device || {};
-		const index = current.index || '001';
 		const name = E('input', { type: 'text', class: 'cbi-input-text', value: current.name || '', maxlength: 64, autocomplete: 'organization-title', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
 		const id = E('input', { type: 'text', class: 'cbi-input-text', value: current.id || '', maxlength: 10, autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
 		const ipv4 = E('input', { type: 'text', class: 'cbi-input-text', value: current.ipv4 || '', maxlength: 64, autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true', inputmode: 'decimal' });
@@ -687,7 +686,7 @@ return view.extend({
 					return;
 				}
 				save.disabled = true;
-				callSetDevice(networkId, index, name.value.trim(), id.value.trim(),
+				callSetDevice(networkId, id.value.trim(), name.value.trim(),
 					ipv4.value.trim(), ipv6.value.trim(), String(selectedIcon)).then(function(res) {
 					const result = res?.zerotier || res || {};
 					if (result.error || result.result === 0)
@@ -762,20 +761,11 @@ return view.extend({
 					}, _('Edit'))
 				]);
 			});
-			const used = {};
-			records.forEach(function(device) { used[device.index] = true; });
-			let next = 1;
-			while (next <= 999 && used[('00' + next).slice(-3)])
-				next++;
-			const addAttrs = {
+			const add = E('button', {
 				class: 'btn cbi-button cbi-button-add',
-				click: function() {
-					self.showDeviceEditor(networkId, { index: ('00' + next).slice(-3) });
-				}
-			};
-			if (next > 999)
-				addAttrs.disabled = 'disabled';
-			const add = E('button', addAttrs, _('Add device'));
+				click: function() { self.showDeviceEditor(networkId, null); }
+			}, _('Add device'));
+
 			sections.push(E('div', {
 				class: 'cbi-section',
 				style: 'padding:0.25em 0 0.75em;margin-bottom:1em;border-bottom:1px solid var(--border-color-medium,currentColor)'
