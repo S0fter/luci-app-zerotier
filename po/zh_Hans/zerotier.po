@@ -7,6 +7,10 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1440
+msgid "%d joined networks · %d members · %d peers observed."
+msgstr "%d 个已加入网络 · %d 个成员 · %d 个已发现的对等节点。"
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:647
 msgid ""
 "A peer missing from the local list is not necessarily offline. The event log "
@@ -106,6 +110,10 @@ msgstr ""
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:755
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1002
 msgid "Cancel"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1442
+msgid "Check"
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:631
@@ -373,6 +381,10 @@ msgstr "MAC 地址"
 msgid "MTU"
 msgstr "MTU"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1444
+msgid "Manage configured devices"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1838
 msgid "Masquerade interfaces"
 msgstr "伪装接口"
@@ -381,10 +393,24 @@ msgstr "伪装接口"
 msgid "Masquerading"
 msgstr "IP 动态伪装"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1431
+msgid "Me"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:73
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1078
 msgid "Members"
 msgstr "成员"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1441
+msgid ""
+"Members are configured per network. Peers are live local VL1 observations "
+"associated with the selected network."
+msgstr "成员按网络单独配置。Peers 是与所选网络关联的本地 VL1 实时观测结果。"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1446
+msgid "Members only"
+msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:105
 msgid "NAS / Server"
@@ -655,6 +681,10 @@ msgstr ""
 msgid "TV box / gadget"
 msgstr ""
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1443
+msgid "Trigger Linux neighbor discovery"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:437
 msgid "Type"
 msgstr "类型"
@@ -746,14 +776,10 @@ msgstr ""
 msgid "ZeroTier is an open source, cross-platform and easy to use virtual LAN."
 msgstr "ZeroTier 是一个开源、跨平台且易于使用的虚拟局域网 VPN。"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1438
+msgid "ZeroTier network topology"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:777
 msgid "ZeroTier node ID"
 msgstr ""
-
-#~ msgid "%d joined networks · %d members · %d peers observed."
-#~ msgstr "%d 个已加入网络 · %d 个成员 · %d 个已发现的对等节点。"
-
-#~ msgid ""
-#~ "Members are configured per network. Peers are live local VL1 observations "
-#~ "associated with the selected network."
-#~ msgstr "成员按网络单独配置。Peers 是与所选网络关联的本地 VL1 实时观测结果。"

@@ -8,6 +8,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1440
+msgid "%d joined networks · %d members · %d peers observed."
+msgstr "%d подключённых сетей · %d участников · %d обнаруженных пиров."
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:647
 msgid ""
 "A peer missing from the local list is not necessarily offline. The event log "
@@ -111,6 +115,10 @@ msgstr ""
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:755
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1002
 msgid "Cancel"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1442
+msgid "Check"
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:631
@@ -384,6 +392,10 @@ msgstr "MAC-адрес"
 msgid "MTU"
 msgstr "MTU"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1444
+msgid "Manage configured devices"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1838
 msgid "Masquerade interfaces"
 msgstr "Интерфейсы маскарадинга"
@@ -392,10 +404,26 @@ msgstr "Интерфейсы маскарадинга"
 msgid "Masquerading"
 msgstr "Маскарадинг"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1431
+msgid "Me"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:73
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1078
 msgid "Members"
 msgstr "Участники"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1441
+msgid ""
+"Members are configured per network. Peers are live local VL1 observations "
+"associated with the selected network."
+msgstr ""
+"Участники задаются отдельно для каждой сети. Пиры — это текущие локальные "
+"наблюдения VL1, относящиеся к выбранной сети."
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1446
+msgid "Members only"
+msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:105
 msgid "NAS / Server"
@@ -668,6 +696,10 @@ msgstr ""
 msgid "TV box / gadget"
 msgstr ""
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1443
+msgid "Trigger Linux neighbor discovery"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:437
 msgid "Type"
 msgstr "Тип"
@@ -761,19 +793,10 @@ msgstr ""
 "ZeroTier — простая в использовании, кроссплатформенная виртуальная локальная "
 "сеть с открытым исходным кодом."
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1438
+msgid "ZeroTier network topology"
+msgstr "Топология сети ZeroTier"
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:777
 msgid "ZeroTier node ID"
 msgstr ""
-
-#~ msgid "%d joined networks · %d members · %d peers observed."
-#~ msgstr "%d подключённых сетей · %d участников · %d обнаруженных пиров."
-
-#~ msgid ""
-#~ "Members are configured per network. Peers are live local VL1 observations "
-#~ "associated with the selected network."
-#~ msgstr ""
-#~ "Участники задаются отдельно для каждой сети. Пиры — это текущие локальные "
-#~ "наблюдения VL1, относящиеся к выбранной сети."
-
-#~ msgid "ZeroTier network topology"
-#~ msgstr "Топология сети ZeroTier"

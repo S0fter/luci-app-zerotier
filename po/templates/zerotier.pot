@@ -1,6 +1,10 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1440
+msgid "%d joined networks · %d members · %d peers observed."
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:647
 msgid ""
 "A peer missing from the local list is not necessarily offline. The event log "
@@ -100,6 +104,10 @@ msgstr ""
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:755
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1002
 msgid "Cancel"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1442
+msgid "Check"
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:631
@@ -367,6 +375,10 @@ msgstr ""
 msgid "MTU"
 msgstr ""
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1444
+msgid "Manage configured devices"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1838
 msgid "Masquerade interfaces"
 msgstr ""
@@ -375,9 +387,23 @@ msgstr ""
 msgid "Masquerading"
 msgstr ""
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1431
+msgid "Me"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:73
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1078
 msgid "Members"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1441
+msgid ""
+"Members are configured per network. Peers are live local VL1 observations "
+"associated with the selected network."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1446
+msgid "Members only"
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:105
@@ -649,6 +675,10 @@ msgstr ""
 msgid "TV box / gadget"
 msgstr ""
 
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1443
+msgid "Trigger Linux neighbor discovery"
+msgstr ""
+
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:437
 msgid "Type"
 msgstr ""
@@ -738,6 +768,10 @@ msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:105
 msgid "ZeroTier is an open source, cross-platform and easy to use virtual LAN."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1438
+msgid "ZeroTier network topology"
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:777
