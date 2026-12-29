@@ -713,10 +713,6 @@ EOF
 }
 
 probe_neighbors()
-
-probe_neighbors()
-
-probe_neighbors()
 {
 	local _targets="$1" _tmp="/tmp/luci-zerotier-nud.$$" _count=0
 	local _node _ip _info _network _device _mac _ipv6 _accepted _entry _state
@@ -920,8 +916,7 @@ EOF
 
 ping_peer()
 {
-	local _node="$1" _ip="$2" _known=0 _output _received _avg _file _ipv6=0
-	local _ip_lc _sections _section _indexes _idx _id _member_ipv4 _member_ipv6
+	local _node="$1" _ip="$2" _output _received _avg _ipv6=0
 	case "$_node" in
 		??????????) ;;
 		*) json_error "Invalid peer address"; return 1 ;;
