@@ -796,7 +796,12 @@ return view.extend({
 		const selectedNetworkId = this._selectedNetworkId;
 		const selectedNetwork = networkList.find(function(item) { return item.network_id === selectedNetworkId; }) || {};
 		const memberList = deviceList.filter(function(device) { return device.network_id === selectedNetworkId; });
-		const peerList = allPeerList.filter(function(peer) { return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(selectedNetworkId) !== -1; });
+		const peerList = allPeerList.filter(function(peer) { return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(selectedNetworkId) !== -1; }).map(function(peer) {
+			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
+				return entry.indexOf('[' + selectedNetworkId + ']') !== -1;
+			});
+			return Object.assign({}, peer, { ip_address: addresses.join(',') });
+		});
 		const pingResults = this._pingResults || (this._pingResults = {});
 		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
 		const cardChecks = this._cardChecks || {};
@@ -1404,7 +1409,7 @@ return view.extend({
 		});
 
 		const summary = E('div', { class: 'cbi-map-descr', style: 'margin-top:1em;margin-bottom:0.65em' },
-			_('%d joined networks · %d members · %d peers observed.').format(networkList.length, memberList.length, peerList.length) + (selectedNetwork.name ? ' ' + selectedNetwork.name : ''));
+			_('%d joined networks · %d members · %d peers observed.').format(networkList.length, memberList.length, peerList.length) + (selectedNetwork.name ? ' ' + selectedNetwork.name : '') + (this._ztVersion ? ' · ZT: ' + this._ztVersion : ''));
 		const note = E('div', { class: 'cbi-map-descr' }, [
 			_('Members are configured per network. Peers are live local VL1 observations associated with the selected network.'),
 			' ',
