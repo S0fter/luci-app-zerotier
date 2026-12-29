@@ -1528,7 +1528,7 @@ return view.extend({
 		const checks = this._cardChecks || (this._cardChecks = {});
 		targets.forEach(function(target) {
 			const parts = target.split('\t');
-			const key = this._selectedNetworkId + '|' + parts[0] + '|' + parts[1];
+			const key = parts[0] + '|' + parts[1] + '|' + parts[2];
 			checks[key] = checks[key] || {};
 			delete checks[key].ping;
 			checks[key].nud = 'running';
@@ -1541,7 +1541,7 @@ return view.extend({
 				throw new Error(result.error || _('Device check failed'));
 			const results = Array.isArray(result.results) ? result.results : [];
 			results.forEach(function(item) {
-				const key = item.node + '|' + item.ip;
+				const key = item.network + '|' + item.node + '|' + item.ip;
 				checks[key] = checks[key] || {};
 				checks[key].nud = item.accepted ? (item.state || 'PROBE') : 'ERROR';
 			});
