@@ -1428,7 +1428,7 @@ return view.extend({
 		const localDevice=memberList.find(d=>String(d.id||'').toLowerCase()===nodeId.toLowerCase())||{};
 		const localCard={x:centerX,y:topY,width:nodeWidth,height:Math.max(L.localCardMinHeightComfortable,L.cardBaseHeight+titleLineHeight+localAddresses.length*detailLineHeight),
 			titleLines:wrapText(_('Me')+'  {'+nodeId+'}',L.localTitleMaxChars),detailRows:[],state:true,version:this._ztVersion||'',
-			localAddresses:localAddresses,iconIndex:localDevice.icon_index??0,kind:'local',key:'local'};
+			localAddresses:localAddresses,peerId:nodeId,alias:'',iconIndex:localDevice.icon_index??0,kind:'local',key:'local'};
 		function stackCards(cards,startY){let y=startY==null?topY:startY;cards.forEach(c=>{c.y=y;y+=c.height+rowGap;});return Math.max(0,y-rowGap);}
 		const networkBottom=stackCards(networkCards),peerBottom=stackCards(peerCards);
 		const offlineBottom=stackCards(offlineCards,localCard.y+localCard.height+L.rowGap*2);
@@ -1658,7 +1658,7 @@ return view.extend({
 		}).finally(L.bind(function() {
 			targets.forEach(function(target) {
 				const parts = target.split('\t');
-			pingInFlight[parts[0] + '|' + parts[1] + '|' + parts[2]] = true;
+				delete pingInFlight[parts[0] + '|' + parts[1] + '|' + parts[2]];
 			const key = parts[0] + '|' + parts[1] + '|' + parts[2];
 				if (checks[key] && checks[key].ping === 'running')
 					checks[key].ping = false;
