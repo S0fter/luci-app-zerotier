@@ -986,7 +986,6 @@ return view.extend({
 			const isNetwork = kind === 'network';
 			const isPeer = kind === 'peer' || kind === 'member';
 			const peerId = isPeer ? String(item.address || item.id || '') : '';
-			const localNodeId = nodeId;
 			const title = isPeer ?
 				(item.alias || _('Unknown')) + '  {' + peerId + '}' :
 				(item.name || _('Unnamed network')) + '  {' + String(item.network_id || '') + '}';
@@ -994,9 +993,6 @@ return view.extend({
 				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
 			const member = isPeer ? deviceList.find(function(device) {
 				return device.network_id === selectedNetworkId && String(device.id || '').toLowerCase() === peerId.toLowerCase();
-			}) : null;
-			const localMember = kind === 'local' ? deviceList.find(function(device) {
-				return String(device.id || '').toLowerCase() === localNodeId.toLowerCase();
 			}) : null;
 			function isLinkLocalIPv6(address) {
 				const host = String(address || '').replace(/\/[0-9]+$/, '').trim();
@@ -1083,7 +1079,7 @@ return view.extend({
 				alias: isPeer ? (item.alias || '') : '',
 				iconIndex: isNetwork ? (index < 9 ? index + 1 : 0) :
 					isPeer ? (member?.icon_index ?? item.icon_index ?? 0) :
-					kind === 'local' ? (localMember?.icon_index ?? 0) : 0,
+					kind === 'local' ? 0 : 0,
 				role: role,
 				status: isNetwork ? status : '',
 				iface: isNetwork ? (item.device_name || '') : '',
@@ -1387,8 +1383,6 @@ return view.extend({
 			elements.push(group);
 		}
 
-		const observedIds = {};
-		peerList.forEach(function(peer) { observedIds[String(peer.address || '').toLowerCase()] = true; });
 		const memberItems = memberList.map(function(device) {
 			const id = String(device.id || '').toLowerCase();
 			const observed = peerList.find(function(peer) { return String(peer.address || '').toLowerCase() === id; });
@@ -1431,7 +1425,7 @@ return view.extend({
 		});
 
 		const summary = E('div', { class: 'cbi-map-descr', style: 'margin-top:1em;margin-bottom:0.65em' },
-			_('%d joined networks · %d members · %d peers observed.').format(networkList.length, memberList.length, peerList.length) + (selectedNetwork.name ? ' ' + selectedNetwork.name : '') + (this._ztVersion ? ' · ZT: ' + this._ztVersion : ''));
+			_('%d joined networks · %d members · %d peers observed.').format(networkList.length, memberList.length, peerList.length) + (selectedNetwork.name ? ' ' + selectedNetwork.name : '') + ' · Node: ' + nodeId + (this._ztVersion ? ' · ZT: ' + this._ztVersion : ''));
 		const note = E('div', { class: 'cbi-map-descr' }, [
 			_('Members are configured per network. Peers are live local VL1 observations associated with the selected network.'),
 			' ',
