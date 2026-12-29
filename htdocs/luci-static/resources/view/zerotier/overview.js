@@ -964,7 +964,7 @@ return view.extend({
 			const networkAddresses = isNetwork && item.ip_address ?
 				item.ip_address.split(/[\s,]+/).filter(Boolean) : [];
 			const member = isPeer ? deviceList.find(function(device) {
-				return String(device.id || '').toLowerCase() === peerId.toLowerCase();
+				return device.network_id === selectedNetworkId && String(device.id || '').toLowerCase() === peerId.toLowerCase();
 			}) : null;
 			const localMember = kind === 'local' ? deviceList.find(function(device) {
 				return String(device.id || '').toLowerCase() === localNodeId.toLowerCase();
@@ -1355,13 +1355,6 @@ return view.extend({
 					self.redrawTopology();
 				});
 			}
-			if (card.kind === 'network') {
-				group.style.cursor = 'pointer';
-				group.addEventListener('click', function() {
-					self._selectedNetworkId = card.networkId;
-					self.redrawTopology();
-				});
-			}
 			elements.push(group);
 		}
 
@@ -1472,6 +1465,11 @@ return view.extend({
 		const data = this._topologyData || {};
 		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
 			return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(this._selectedNetworkId) !== -1;
+		}, this).map(function(peer) {
+			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
+				return entry.indexOf('[' + this._selectedNetworkId + ']') !== -1;
+			}, this);
+			return Object.assign({}, peer, { ip_address: addresses.join(',') });
 		}, this);
 		const devices = (Array.isArray(data.devices) ? data.devices : []).filter(function(device) {
 			return device.network_id === this._selectedNetworkId;
@@ -1558,8 +1556,17 @@ return view.extend({
 
 	checkDevices() {
 		const data = this._topologyData || {};
-		const peers = Array.isArray(data.peers) ? data.peers : [];
-		const devices = Array.isArray(data.devices) ? data.devices : [];
+		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
+			return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(this._selectedNetworkId) !== -1;
+		}, this).map(function(peer) {
+			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
+				return entry.indexOf('[' + this._selectedNetworkId + ']') !== -1;
+			}, this);
+			return Object.assign({}, peer, { ip_address: addresses.join(',') });
+		}, this);
+		const devices = (Array.isArray(data.devices) ? data.devices : []).filter(function(device) {
+			return device.network_id === this._selectedNetworkId;
+		}, this);
 		const targets = [];
 		const seen = {};
 
