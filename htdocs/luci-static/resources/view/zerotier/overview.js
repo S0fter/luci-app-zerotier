@@ -1467,6 +1467,7 @@ return view.extend({
 
 	discoverDevices() {
 		const data = this._topologyData || {};
+		const networkId = this._selectedNetworkId;
 		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
 			return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(this._selectedNetworkId) !== -1;
 		}, this).map(function(peer) {
@@ -1491,7 +1492,7 @@ return view.extend({
 			if (seen[key] || targets.length >= 16)
 				return;
 			seen[key] = true;
-			targets.push(this._selectedNetworkId + '\t' + node + '\t' + ip);
+			targets.push(networkId + '\t' + node + '\t' + ip);
 		}
 
 		peers.forEach(function(peer) {
@@ -1560,6 +1561,7 @@ return view.extend({
 
 	checkDevices() {
 		const data = this._topologyData || {};
+		const networkId = this._selectedNetworkId;
 		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
 			return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(this._selectedNetworkId) !== -1;
 		}, this).map(function(peer) {
@@ -1584,7 +1586,7 @@ return view.extend({
 			if (seen[key] || targets.length >= 16)
 				return;
 			seen[key] = true;
-			targets.push(node + '\t' + ip);
+			targets.push(networkId + '\t' + node + '\t' + ip);
 		}
 
 		peers.forEach(function(peer) {
@@ -1956,7 +1958,8 @@ return view.extend({
 		return Promise.all([
 			status.render(),
 			m.render()
-		]).then(function(nodes) {
+			]);
+		}).then(function(nodes) {
 			panelConfig.appendChild(nodes[1]);
 			const secretInput = panelConfig.querySelector('input[type="password"]');
 			if (secretInput) {
