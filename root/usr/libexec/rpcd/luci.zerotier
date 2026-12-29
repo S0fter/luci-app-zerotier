@@ -507,7 +507,7 @@ device_network_section()
 
 update_peer_descriptions()
 {
-	local _node="$1" _alias="$2" _sections _section _section_node _network _net_section _net_name _label
+	local _node="$1" _alias="$2" _sections _section _section_node _network _net_section _net_name _label _description
 	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
 	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
 	for _section in $_sections; do
@@ -520,7 +520,8 @@ update_peer_descriptions()
 		_net_name="$(uci -q get "$CONFIG.$_net_section.name" 2>/dev/null)"
 		[ -n "$_net_name" ] || _net_name="$_net_section"
 		if [ -n "$_alias" ]; then _label="$_alias"; else _label="$_node"; fi
-		uci -q set "$CONFIG.$_section.description=$_net_name"_"$_label"
+		_description="$(printf '%s_%s' "$_net_name" "$_label")"
+		uci -q set "$CONFIG.$_section.description=$_description"
 	done
 }
 
