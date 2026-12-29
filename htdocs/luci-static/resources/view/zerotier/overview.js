@@ -1078,8 +1078,7 @@ return view.extend({
 				peerId: isPeer ? peerId : null,
 				alias: isPeer ? (item.alias || '') : '',
 				iconIndex: isNetwork ? (index < 9 ? index + 1 : 0) :
-					isPeer ? (member?.icon_index ?? item.icon_index ?? 0) :
-					kind === 'local' ? 0 : 0,
+					isPeer ? (member?.icon_index ?? item.icon_index ?? 0) : 0,
 				role: role,
 				status: isNetwork ? status : '',
 				iface: isNetwork ? (item.device_name || '') : '',
