@@ -804,92 +804,27 @@ EOF
 }
 ping_peer()
 {
-	local _node="$1" _ip="$2" _output _received _avg _ipv6=0
-	case "$_node" in
-		??????????) ;;
-		*) json_error "Invalid peer address"; return 1 ;;
-	esac
-	case "$_node" in
-		*[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;;
-	esac
-	case "$_ip" in
-		*[!0-9A-Fa-f:.]*)
-			json_error "Invalid IP address"
-			return 1
-			;;
-	esac
-	case "$_ip" in
-		*:* )
-			[ "${#_ip}" -le 45 ] || { json_error "Invalid IPv6 address"; return 1; }
-			_ipv6=1
-			;;
-		*)
-			printf '%s\n' "$_ip" | awk -F. '
-				NF != 4 { valid = 0; exit }
-				{
-					valid = 1
-					for (i = 1; i <= 4; i++)
-						if ($i == "" || $i !~ /^[0-9]+$/ || $i + 0 > 255)
-							valid = 0
-				}
-				END { exit !valid }
-			' || { json_error "Invalid IPv4 address"; return 1; }
-			_ipv6=0
-			;;
-	esac
-
-	peer_ip_is_known "$_node" "$_ip" || { json_error "Peer address is not in the current neighbor cache or configured network members"; return 1; }
-
+	local _network="$1" _node="$2" _ip="$3" _device _output _received _avg _ipv6=0
+	case "$_network" in ????????????????) ;; *) json_error "Invalid network ID"; return 1 ;; esac
+	case "$_network" in *[!0-9a-fA-F]*) json_error "Invalid network ID"; return 1 ;; esac
+	case "$_node" in ??????????) ;; *) json_error "Invalid peer address"; return 1 ;; esac
+	case "$_node" in *[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;; esac
+	case "$_ip" in *[!0-9A-Fa-f:.]*) json_error "Invalid IP address"; return 1 ;; esac
+	case "$_ip" in *:*) [ "${#_ip}" -le 45 ] || { json_error "Invalid IPv6 address"; return 1; }; _ipv6=1 ;; esac
+	peer_ip_is_known "$_network" "$_node" "$_ip" || { json_error "Peer address is not known in selected network"; return 1; }
+	_device="$(network_iface_by_id "$_network")" || { json_error "ZeroTier interface for selected network is unavailable"; return 1; }
 	if [ "$_ipv6" = "1" ]; then
-		if command -v ping6 >/dev/null 2>&1; then
-			_output="$(ping6 -c 4 -W 1 "$_ip" 2>&1)"
-		else
-			_output="$(ping -6 -c 4 -W 1 "$_ip" 2>&1)"
-		fi
-	else
-		_output="$(ping -c 4 -W 1 "$_ip" 2>&1)"
-	fi
-	_received="$(printf '%s\n' "$_output" | awk '
-		/packets transmitted/ {
-			for (i = 1; i <= NF; i++) {
-				if ($i ~ /^transmitted,?$/) {
-					n = $(i + 1)
-					gsub(/[^0-9]/, "", n)
-					print n
-					exit
-				}
-			}
-		}
-	')"
-	_avg="$(printf '%s\n' "$_output" | awk '
-		/^(rtt|round-trip) / {
-			sub(/^.* = /, "")
-			split($0, a, "/")
-			gsub(/[^0-9.]/, "", a[2])
-			if (a[2] != "")
-				print a[2]
-			exit
-		}
-	')"
-	case "$_received" in
-		""|*[!0-9]*) _received=0 ;;
-	esac
-
-	json_init
-	json_add_object "zerotier"
-	json_add_int "received" "$_received"
-	case "$_avg" in
-		''|*[!0-9.]*) ;;
-		*) json_add_string "avg_ms" "$_avg" ;;
-	esac
+		if command -v ping6 >/dev/null 2>&1; then _output="$(ping6 -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"
+		else _output="$(ping -6 -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"; fi
+	else _output="$(ping -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"; fi
+	_received="$(printf '%s\n' "$_output" | awk '/packets transmitted/{for(i=1;i<=NF;i++)if($i~/^transmitted,?$/){n=$(i+1);gsub(/[^0-9]/,"",n);print n;exit}}')"
+	_avg="$(printf '%s\n' "$_output" | awk '/^(rtt|round-trip) /{sub(/^.* = /,"");split($0,a,"/");gsub(/[^0-9.]/,"",a[2]);if(a[2]!="")print a[2];exit}')"
+	case "$_received" in ""|*[!0-9]*) _received=0 ;; esac
+	json_init; json_add_object "zerotier"; json_add_int "received" "$_received"
+	[ -n "$_avg" ] && json_add_string "avg_ms" "$_avg"
 	[ "$_received" -eq 4 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
-	json_close_object
-	json_dump
-	json_cleanup
+	json_close_object; json_dump; json_cleanup
 }
-
-
-
 record_peer_events()
 (
 	. /usr/share/libubox/jshn.sh
@@ -1088,6 +1023,27 @@ get_events()
 	json_cleanup
 }
 
+get_ui_state()
+{
+	local _enabled=0
+	[ "$(cat /tmp/luci-app-zerotier/members-only 2>/dev/null)" = "1" ] && _enabled=1
+	json_init; json_add_object "zerotier"; json_add_boolean "members_only" "$_enabled"; json_close_object; json_dump; json_cleanup
+}
+
+set_members_only()
+{
+	local _enabled="$1"
+	case "$_enabled" in 1|true) _enabled=1 ;; *) _enabled=0 ;; esac
+	mkdir -p /tmp/luci-app-zerotier || { json_error "Unable to access temporary state"; return 1; }
+	printf '%s\n' "$_enabled" > /tmp/luci-app-zerotier/members-only || { json_error "Unable to save temporary state"; return 1; }
+	json_init; json_add_object "zerotier"; json_add_boolean "result" 1; json_close_object; json_dump; json_cleanup
+}
+
+peer_is_member()
+{
+	local _node="$(printf '%s' "$1" | tr 'A-F' 'a-f')"
+	uci -q show "$CONFIG" 2>/dev/null | grep -Eq "^$CONFIG\\.[0-9a-fA-F]{16}_$_node=network_peer$"
+}
 get_peers()
 {
 	if ! is_executable "$ZEROTIER_CLI"; then
@@ -1131,7 +1087,7 @@ get_peers()
 	json_add_array "peers"
 	json_set_namespace "input"
 	local _index=1 _ipath
-	local address version role tunneled latency link preferred active expired alias network_ids icon_index _network _peer_node
+	local address version role tunneled latency link preferred active expired alias network_ids icon_index member _network _peer_node
 	local _path_address _path_active _path_expired
 	while json_is_a "$_index" object; do
 		json_select "$_index"
@@ -1187,6 +1143,8 @@ get_peers()
 		icon_index="$(uci -q get "$CONFIG.$_peer_node.icon_index" 2>/dev/null)"
 		case "$icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) icon_index=0 ;; esac
 		json_add_int "icon_index" "$icon_index"
+		peer_is_member "$address" && member=1 || member=0
+		json_add_boolean "member" "$member"
 		local _known_address
 		_known_address="$(neighbor_cache_addresses "$address")"
 		json_add_string "ip_address" "$_known_address"
@@ -1234,6 +1192,13 @@ case "$1" in
 		json_close_object
 
 		json_add_object "getDevices"
+		json_close_object
+
+		json_add_object "getUiState"
+		json_close_object
+
+		json_add_object "setMembersOnly"
+		json_add_string "enabled" "enabled"
 		json_close_object
 
 		json_add_object "setDevice"
@@ -1306,6 +1271,16 @@ case "$1" in
 			getDevices)
 				get_devices
 				;;
+			getUiState)
+				get_ui_state
+				;;
+			setMembersOnly)
+				read -r input
+				json_load "$input"
+				json_get_var enabled enabled
+				json_cleanup
+				set_members_only "$enabled"
+				;;
 			setDevice)
 				read -r input
 				json_load "$input"
@@ -1329,12 +1304,12 @@ case "$1" in
 			pingPeer)
 				read -r input
 				json_load "$input"
+				network=''
 				node=''
 				ip=''
-				json_get_var node node
-				json_get_var ip ip
+				json_get_vars network node ip
 				json_cleanup
-				ping_peer "$node" "$ip"
+				ping_peer "$network" "$node" "$ip"
 				;;
 			pingPeers)
 				read -r input
