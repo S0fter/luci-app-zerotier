@@ -687,7 +687,7 @@ return view.extend({
 					return;
 				}
 				save.disabled = true;
-				callSetDevice(networkId, id.value.trim(), name.value.trim(),
+				callSetDevice(networkId, index, name.value.trim(), id.value.trim(),
 					ipv4.value.trim(), ipv6.value.trim(), String(selectedIcon)).then(function(res) {
 					const result = res?.zerotier || res || {};
 					if (result.error || result.result === 0)
@@ -1553,12 +1553,8 @@ return view.extend({
 
 	checkDevices() {
 		const data = this._topologyData || {};
-		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
-			return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(this._selectedNetworkId) !== -1;
-		}, this);
-		const devices = (Array.isArray(data.devices) ? data.devices : []).filter(function(device) {
-			return device.network_id === this._selectedNetworkId;
-		}, this);
+		const peers = Array.isArray(data.peers) ? data.peers : [];
+		const devices = Array.isArray(data.devices) ? data.devices : [];
 		const targets = [];
 		const seen = {};
 
