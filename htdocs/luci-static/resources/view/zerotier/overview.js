@@ -637,7 +637,7 @@ return view.extend({
 	},
 
 
-	showDeviceEditor(networkId, device) {
+	showDeviceEditor(networkId, device, allDevices) {
 		const self = this;
 		const current = device || {};
 		const name = E('input', { type: 'text', class: 'cbi-input-text', value: current.name || '', maxlength: 64, autocomplete: 'organization-title', 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
@@ -677,6 +677,35 @@ return view.extend({
 			iconButtons.push(button);
 			iconPicker.appendChild(button);
 		});
+		let nameEdited = false;
+		let iconEdited = false;
+		name.addEventListener('input', function() { nameEdited = true; });
+		function loadGlobalPeerDefaults() {
+			if (device)
+				return;
+			const node = id.value.trim().toLowerCase();
+			if (!/^[0-9a-f]{10}$/.test(node))
+				return;
+			const configured = (allDevices || []).find(function(item) { return String(item.id || '').toLowerCase() === node; });
+			const observed = (self._lastPeers || []).find(function(item) { return String(item.address || '').toLowerCase() === node; });
+			const source = configured || observed;
+			if (!source)
+				return;
+			if (!nameEdited)
+				name.value = source.name || source.alias || '';
+			if (!iconEdited) {
+				selectedIcon = Number(source.icon_index) >= 0 && Number(source.icon_index) <= 11 ? Number(source.icon_index) : 0;
+				iconButtons.forEach(function(button, index) {
+					const active = index === selectedIcon;
+					button.style.borderColor = active ? 'var(--primary-color-high,#527da5)' : 'var(--border-color-medium,currentColor)';
+					button.style.background = active ? 'var(--background-color-high,rgba(82,125,165,0.12))' : 'transparent';
+					button.setAttribute('aria-pressed', active ? 'true' : 'false');
+				});
+			}
+		}
+		id.addEventListener('change', loadGlobalPeerDefaults);
+		id.addEventListener('blur', loadGlobalPeerDefaults);
+		iconButtons.forEach(function(button) { button.addEventListener('click', function() { iconEdited = true; }); });
 		const save = E('button', {
 			class: 'btn cbi-button cbi-button-positive',
 			type: 'button',
@@ -763,7 +792,7 @@ return view.extend({
 			});
 			const add = E('button', {
 				class: 'btn cbi-button cbi-button-add',
-				click: function() { self.showDeviceEditor(networkId, null); }
+				click: function() { self.showDeviceEditor(networkId, null, devices); }
 			}, _('Add device'));
 
 			sections.push(E('div', {
