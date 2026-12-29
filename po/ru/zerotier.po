@@ -425,7 +425,7 @@ msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:73
 msgid "Members"
-msgstr ""
+msgstr "Участники"
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:105
 msgid "NAS / Server"
@@ -820,3 +820,15 @@ msgstr ""
 
 #~ msgid "Topology"
 #~ msgstr "Топология"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "Peers"
+msgstr "Пиры"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "%d joined networks · %d members · %d peers observed."
+msgstr "%d подключённых сетей · %d участников · %d обнаруженных пиров."
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "Members are configured per network. Peers are live local VL1 observations associated with the selected network."
+msgstr "Участники задаются отдельно для каждой сети. Пиры — это текущие локальные наблюдения VL1, относящиеся к выбранной сети."

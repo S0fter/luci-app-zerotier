@@ -771,3 +771,15 @@ msgstr ""
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:716
 msgid "ZeroTier node ID"
 msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "Peers"
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "%d joined networks · %d members · %d peers observed."
+msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "Members are configured per network. Peers are live local VL1 observations associated with the selected network."
+msgstr ""

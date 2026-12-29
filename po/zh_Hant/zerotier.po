@@ -416,7 +416,7 @@ msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:73
 msgid "Members"
-msgstr ""
+msgstr "成員"
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:105
 msgid "NAS / Server"
@@ -779,3 +779,15 @@ msgstr ""
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:716
 msgid "ZeroTier node ID"
 msgstr ""
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "Peers"
+msgstr "對等節點"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "%d joined networks · %d members · %d peers observed."
+msgstr "%d 個已加入網路 · %d 個成員 · %d 個已發現的對等節點。"
+
+#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js
+msgid "Members are configured per network. Peers are live local VL1 observations associated with the selected network."
+msgstr "成員依網路分別設定。Peers 是與所選網路關聯的本機 VL1 即時觀測結果。"
