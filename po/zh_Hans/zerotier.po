@@ -397,15 +397,7 @@ msgstr "伪装接口"
 msgid "Masquerading"
 msgstr "IP 动态伪装"
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1429
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1469
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1872
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:2005
-msgid "Me"
-msgstr ""
-
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:73
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1429
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1469
 msgid "Members"
 msgstr "成员"
@@ -454,29 +446,7 @@ msgid "Network configuration"
 msgstr "网络配置"
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:72
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:188
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:190
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:455
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:496
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:508
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:513
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:518
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:523
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1699
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1863
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1864
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1874
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1885
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1914
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1920
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1926
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1932
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1939
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1940
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1954
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1989
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1997
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:2007
 msgid "Networks"
 msgstr "网络"
 
@@ -510,8 +480,6 @@ msgid "No peers."
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/status/include/81_zerotier.js:71
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:867
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1427
 msgid "Node"
 msgstr "节点"
 
@@ -563,46 +531,7 @@ msgid ""
 "router."
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:37
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:38
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:194
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:196
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:225
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:227
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:471
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:492
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:528
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:533
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:538
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:565
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:572
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:690
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:840
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:841
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:964
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1429
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1470
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1651
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1668
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1691
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1692
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1693
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1694
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1865
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1866
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1875
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1892
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1915
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1921
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1927
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1933
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1941
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1942
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1946
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1959
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1990
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1998
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:2008
 msgid "Peers"
 msgstr "对等节点"
 
@@ -674,8 +603,6 @@ msgstr "角色"
 msgid "Router"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1113
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1123
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:61
 msgid "Running"
 msgstr "运行中"
@@ -712,10 +639,6 @@ msgstr ""
 msgid "Show QR code"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:553
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1219
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1243
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1338
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/zerotier/status.js:218
 msgid "Start"
 msgstr "启动"
@@ -822,25 +745,6 @@ msgstr "版本"
 msgid "WiFi"
 msgstr ""
 
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:103
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:338
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:340
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:466
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:492
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:617
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:753
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1419
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1734
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1738
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1761
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1774
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1780
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1813
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1818
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1822
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1826
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1831
-#: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1837
 #: applications/luci-app-zerotier/root/usr/share/luci/menu.d/luci-app-zerotier.json:3
 msgid "ZeroTier"
 msgstr "ZeroTier"
@@ -876,6 +780,9 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid "Known peers"
+#~ msgstr ""
+
+#~ msgid "Me"
 #~ msgstr ""
 
 #~ msgid "Peer Address"
