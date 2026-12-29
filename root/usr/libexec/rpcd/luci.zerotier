@@ -1248,7 +1248,7 @@ get_peers()
 	json_add_array "peers"
 	json_set_namespace "input"
 	local _index=1 _ipath
-	local address version role tunneled latency link preferred active expired alias network_ids icon_index _network network_ids icon_index _network
+	local address version role tunneled latency link preferred active expired alias network_ids icon_index _network
 	local _path_address _path_active _path_expired
 	while json_is_a "$_index" object; do
 		json_select "$_index"
@@ -1296,13 +1296,6 @@ get_peers()
 		json_add_boolean "path_expired" "$_path_expired"
 		alias="$(peer_alias_get "$address")"
 		json_add_string "alias" "$alias"
-		network_ids="$(peer_network_ids "$address")"
-		json_add_array "network_ids"
-		for _network in $network_ids; do json_add_string "" "$_network"; done
-		json_close_array
-		icon_index="$(uci -q get "$CONFIG.$address.icon_index" 2>/dev/null)"
-		case "$icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) icon_index=0 ;; esac
-		json_add_int "icon_index" "$icon_index"
 		network_ids="$(peer_network_ids "$address")"
 		json_add_array "network_ids"
 		for _network in $network_ids; do json_add_string "" "$_network"; done
@@ -1373,10 +1366,6 @@ case "$1" in
 		json_add_string "node" "node"
 		json_close_object
 
-		json_add_object "removeNetworkPeer"
-		json_add_string "network" "network"
-		json_add_string "node" "node"
-		json_close_object
 
 		json_add_object "pingPeer"
 		json_add_string "node" "node"
@@ -1445,13 +1434,6 @@ case "$1" in
 				json_get_vars network id name ipv4 ipv6 icon_index
 				json_cleanup
 				set_device "$network" "$id" "$name" "$ipv4" "$ipv6" "$icon_index"
-				;;
-			removeNetworkPeer)
-				read -r input
-				json_load "$input"
-				json_get_vars network node
-				json_cleanup
-				remove_network_peer "$network" "$node"
 				;;
 			removeNetworkPeer)
 				read -r input
