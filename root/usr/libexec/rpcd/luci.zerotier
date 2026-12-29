@@ -1042,7 +1042,7 @@ set_members_only()
 peer_is_member()
 {
 	local _node="$(printf '%s' "$1" | tr 'A-F' 'a-f')"
-	uci -q show "$CONFIG" 2>/dev/null | grep -Eq "^$CONFIG\\.[0-9a-fA-F]{16}_$_node=network_peer$"
+	uci -q show "$CONFIG" 2>/dev/null | grep -Fq "_$_node=network_peer"
 }
 get_peers()
 {
