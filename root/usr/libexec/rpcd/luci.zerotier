@@ -490,6 +490,7 @@ peer_alias_set()
 		uci -q delete "$CONFIG.$_node.name" 2>/dev/null
 		if [ -z "$(uci -q get "$CONFIG.$_node.icon_index" 2>/dev/null)" ]; then uci -q delete "$CONFIG.$_node" 2>/dev/null; fi
 	fi
+	update_peer_descriptions "$_node" "$_alias"
 	uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
 	json_init
 	json_add_object "zerotier"
@@ -502,6 +503,25 @@ device_network_section()
 {
 	local _network="$1"
 	uci -q show "$CONFIG" | sed -n "s/^$CONFIG\\.\\([^.=]*\\)\\.id='$_network'$/\\1/p" | head -n 1
+}
+
+update_peer_descriptions()
+{
+	local _node="$1" _alias="$2" _sections _section _section_node _network _net_section _net_name _label
+	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
+	for _section in $_sections; do
+		case "$_section" in ????????????????_??????????) ;; *) continue ;; esac
+		_section_node="$(printf '%s' "$_section" | sed 's/.*_//' | tr 'A-F' 'a-f')"
+		[ "$_section_node" = "$_node" ] || continue
+		_network="$(printf '%s' "$_section" | sed 's/_.*//')"
+		_net_section="$(device_network_section "$_network")"
+		[ -n "$_net_section" ] || _net_section="$_network"
+		_net_name="$(uci -q get "$CONFIG.$_net_section.name" 2>/dev/null)"
+		[ -n "$_net_name" ] || _net_name="$_net_section"
+		if [ -n "$_alias" ]; then _label="$_alias"; else _label="$_node"; fi
+		uci -q set "$CONFIG.$_section.description=$_net_name"_"$_label"
+	done
 }
 
 get_devices()
@@ -595,6 +615,7 @@ set_device()
 		if [ -n "$_value" ]; then uci -q set "$CONFIG.$_section.$_field=$_value" || { json_error "Unable to save network peer address"; return 1; }
 		else uci -q delete "$CONFIG.$_section.$_field" 2>/dev/null; fi
 	done
+	update_peer_descriptions "$_id" "$_name"
 	uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
 	json_init
 	json_add_object "zerotier"
