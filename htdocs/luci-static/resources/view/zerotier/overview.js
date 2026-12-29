@@ -453,7 +453,7 @@ return view.extend({
 			E('div', { class: 'cbi-map-descr', style: 'text-align:center;margin-bottom:0.8em' }, _('Joined networks reported by the ZeroTier service.')),
 			E('div', { style: 'overflow-x:auto;max-width:100%' }, E('table', { class: 'table', style: 'min-width:max-content' }, [
 				E('tr', { class: 'tr table-titles' }, [
-					E('th', { class: 'th left', style: 'position:sticky;left:0;z-index:2;background:var(--background-color-high,var(--background-color-medium))' }, _('Property')),
+					E('th', { class: 'th left', style: 'position:sticky;left:0;z-index:2;background:var(--background-color-high,var(--background-color-medium))' }, 'Property'),
 					...data.map(function(network) { return E('th', { class: 'th center', style: 'min-width:15em' }, network.name || network.network_id || _('Network')); })
 				]),
 				...rows
@@ -467,13 +467,13 @@ return view.extend({
 		const membersOnly = this._membersOnly === true;
 		const filtered = membersOnly ? all.filter(function(peer) { return peer.member === true; }) : all;
 		const columns = [
-			{ key: 'peer', label: _('Peer'), tip: _('Peer alias and ZeroTier Node ID'), value: function(p) { return p.alias || p.address || ''; } },
-			{ key: 'networks', label: _('Networks'), tip: _('Networks where this peer was observed'), value: function(p) { return (p.network_ids || []).join(', '); } },
-			{ key: 'version', label: _('Version'), tip: _('ZeroTier version reported by this peer'), value: function(p) { return p.version || ''; } },
-			{ key: 'role', label: _('Role'), tip: _('ZeroTier peer role'), value: function(p) { return p.role || ''; } },
-			{ key: 'latency', label: _('Latency, ms'), tip: _('Reported peer latency in milliseconds'), value: function(p) { return Number(p.latency) || 0; } },
-			{ key: 'link', label: _('Link'), tip: _('DIRECT or RELAY path classification'), value: function(p) { return p.link || ''; } },
-			{ key: 'path', label: _('Path'), tip: _('Preferred peer path address'), value: function(p) { return p.path || ''; } }
+			{ key: 'peer', label: _('Peer'), tip: 'Peer alias and ZeroTier Node ID', value: function(p) { return p.alias || p.address || ''; } },
+			{ key: 'networks', label: _('Networks'), tip: 'Networks where this peer was observed', value: function(p) { return (p.network_ids || []).join(', '); } },
+			{ key: 'version', label: _('Version'), tip: 'ZeroTier version reported by this peer', value: function(p) { return p.version || ''; } },
+			{ key: 'role', label: _('Role'), tip: 'ZeroTier peer role', value: function(p) { return p.role || ''; } },
+			{ key: 'latency', label: _('Latency, ms'), tip: 'Reported peer latency in milliseconds', value: function(p) { return Number(p.latency) || 0; } },
+			{ key: 'link', label: _('Link'), tip: 'DIRECT or RELAY path classification', value: function(p) { return p.link || ''; } },
+			{ key: 'path', label: _('Path'), tip: 'Preferred peer path address', value: function(p) { return p.path || ''; } }
 		];
 		const sort = this._peerSort || (this._peerSort = { key: 'peer', desc: false });
 		const activeColumn = columns.find(function(c) { return c.key === sort.key; }) || columns[0];
@@ -506,7 +506,7 @@ return view.extend({
 		});
 		const toggle = E('label', { style: 'display:flex;align-items:center;gap:0.45em;white-space:nowrap;font-weight:normal' }, [
 			E('input', { type: 'checkbox', checked: membersOnly, change: function(ev) { self.setMembersOnly(ev.target.checked); } }),
-			_('Members only')
+			'Members only'
 		]);
 		return E('div', {}, [
 			E('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap' }, [
@@ -514,7 +514,7 @@ return view.extend({
 			]),
 			E('div', { class: 'cbi-map-descr' }, _('Peers and paths reported by the ZeroTier service.')),
 			E('table', { class: 'table' }, [header, ...rows]),
-			filtered.length ? '' : E('div', { class: 'cbi-map-descr' }, membersOnly ? _('No configured members are currently observed.') : _('No peers.'))
+			filtered.length ? '' : E('div', { class: 'cbi-map-descr' }, membersOnly ? 'No configured members are currently observed.' : _('No peers.'))
 		]);
 	},
 
