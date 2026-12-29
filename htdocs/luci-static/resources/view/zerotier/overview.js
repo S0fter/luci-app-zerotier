@@ -1049,7 +1049,10 @@ return view.extend({
 			}
 			else {
 				status = String(item.status || _('Unknown')).toUpperCase();
-				detailRows = [];
+				detailRows = [
+					{ lines: wrapText(_('Members') + ': ' + (item.member_count || 0), detailMaxChars) },
+					{ lines: wrapText(_('Peers') + ': ' + (item.peer_count || 0), detailMaxChars) }
+				];
 				state = item.status === 'OK' ? true : item.status === 'ACCESS_DENIED' ? false : item.status ? 'warn' : null;
 			}
 			const detailLineCount = detailRows.reduce(function(total, row) {
@@ -1392,7 +1395,11 @@ return view.extend({
 				path_expired: observed ? observed.path_expired : false, ip_address: observed ? observed.ip_address : '' };
 		});
 		const networkCards = networkList.map(function(item, index) {
-			const card = makeCard(item, 'network', index);
+			const networkItem = Object.assign({}, item, {
+				member_count: deviceList.filter(function(device) { return device.network_id === item.network_id; }).length,
+				peer_count: allPeerList.filter(function(peer) { return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(item.network_id) !== -1; }).length
+			});
+			const card = makeCard(networkItem, 'network', index);
 			card.networkId = item.network_id;
 			card.selected = item.network_id === selectedNetworkId;
 			return card;
