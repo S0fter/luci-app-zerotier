@@ -1217,6 +1217,7 @@ case "$1" in
 
 
 		json_add_object "pingPeer"
+		json_add_string "network" "network"
 		json_add_string "node" "node"
 		json_add_string "ip" "ip"
 		json_close_object
