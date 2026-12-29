@@ -1130,8 +1130,9 @@ return view.extend({
 				warning ? 'var(--warn-color-high, #c58b22)' :
 				card.state === false ? 'var(--error-color-high, #c44)' :
 				'var(--text-color-medium, #888)';
-			const peerCheckItems = card.peerId ? Object.keys(cardChecks).filter(function(key) {
-				return key.indexOf(selectedNetworkId + '|' + card.peerId + '|') === 0;
+			const checkPeerId = card.peerId || card.checkPeerId;
+			const peerCheckItems = checkPeerId ? Object.keys(cardChecks).filter(function(key) {
+				return key.indexOf(selectedNetworkId + '|' + checkPeerId + '|') === 0;
 				}).map(function(key) { return cardChecks[key]; }) : [];
 			const peerChecks = peerCheckItems.reduce(function(result, item) {
 				if (item.ping != null) result.ping = item.ping;
@@ -1428,7 +1429,7 @@ return view.extend({
 		const localDevice=memberList.find(d=>String(d.id||'').toLowerCase()===nodeId.toLowerCase())||{};
 		const localCard={x:centerX,y:topY,width:nodeWidth,height:Math.max(L.localCardMinHeightComfortable,L.cardBaseHeight+titleLineHeight+localAddresses.length*detailLineHeight),
 			titleLines:wrapText(_('Me')+'  {'+nodeId+'}',L.localTitleMaxChars),detailRows:[],state:true,version:this._ztVersion||'',
-			localAddresses:localAddresses,peerId:nodeId,alias:'',iconIndex:localDevice.icon_index??0,kind:'local',key:'local'};
+			localAddresses:localAddresses,checkPeerId:nodeId,iconIndex:localDevice.icon_index??0,kind:'local',key:'local'};
 		function stackCards(cards,startY){let y=startY==null?topY:startY;cards.forEach(c=>{c.y=y;y+=c.height+rowGap;});return Math.max(0,y-rowGap);}
 		const networkBottom=stackCards(networkCards),peerBottom=stackCards(peerCards);
 		const offlineBottom=stackCards(offlineCards,localCard.y+localCard.height+L.rowGap*2);
