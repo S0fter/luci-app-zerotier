@@ -236,6 +236,13 @@ const callProbeNeighbors = rpc.declare({
 	expect: { '': {} }
 });
 
+const callRemoveNetworkPeer = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'removeNetworkPeer',
+	params: [ 'network', 'node' ],
+	expect: { '': {} }
+});
+
 const callSetPeerAlias = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'setPeerAlias',
@@ -252,7 +259,7 @@ const callGetDevices = rpc.declare({
 const callSetDevice = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'setDevice',
-	params: [ 'network', 'index', 'name', 'id', 'ipv4', 'ipv6', 'icon_index' ],
+	params: [ 'network', 'id', 'name', 'ipv4', 'ipv6', 'icon_index' ],
 	expect: { '': {} }
 });
 
@@ -469,7 +476,8 @@ return view.extend({
 			return E('tr', {
 				class: `tr cbi-rowstyle-${(index % 2) + 1}`
 			}, [
-				E('td', { class: 'td left' }, peerData.address || '—'),
+				E('td', { class: 'td left' }, [ makeDeviceIcon(peerData.icon_index ?? 0, 18), ' ', peerData.alias || peerData.address || '—', peerData.alias ? ' {' + peerData.address + '}' : '' ]),
+				E('td', { class: 'td left' }, Array.isArray(peerData.network_ids) && peerData.network_ids.length ? peerData.network_ids.join(', ') : '—'),
 				E('td', { class: 'td center' }, peerData.version || '—'),
 				E('td', { class: 'td center' }, peerData.role || '—'),
 				E('td', { class: 'td right' }, peerData.latency || '—'),
@@ -484,7 +492,8 @@ return view.extend({
 				_('Peers and paths reported by the ZeroTier service.')),
 			E('table', { class: 'table' }, [
 				E('tr', { class: 'tr table-titles' }, [
-					E('th', { class: 'th left' }, _('Peer Address')),
+					E('th', { class: 'th left' }, _('Peer')),
+					E('th', { class: 'th left' }, _('Networks')),
 					E('th', { class: 'th center' }, _('Version')),
 					E('th', { class: 'th center' }, _('Role')),
 					E('th', { class: 'th right' }, _('Latency, ms')),
@@ -696,7 +705,7 @@ return view.extend({
 			actions.push(E('button', {
 				class: 'btn cbi-button cbi-button-negative',
 				click: function() {
-					callSetDevice(networkId, index, '', '', '', '', '').then(function(res) {
+					callRemoveNetworkPeer(networkId, current.id).then(function(res) {
 						const result = res?.zerotier || res || {};
 						if (result.error || result.result === 0)
 							throw new Error(result.error || _('Unable to remove device'));
@@ -1456,8 +1465,12 @@ return view.extend({
 
 	discoverDevices() {
 		const data = this._topologyData || {};
-		const peers = Array.isArray(data.peers) ? data.peers : [];
-		const devices = Array.isArray(data.devices) ? data.devices : [];
+		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
+			return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(this._selectedNetworkId) !== -1;
+		}, this);
+		const devices = (Array.isArray(data.devices) ? data.devices : []).filter(function(device) {
+			return device.network_id === this._selectedNetworkId;
+		}, this);
 		const targets = [];
 		const seen = {};
 
