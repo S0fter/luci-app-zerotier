@@ -1425,7 +1425,7 @@ return view.extend({
 		});
 		const peerCards=peerList.filter(peer=>!self._membersOnly||memberList.some(d=>String(d.id).toLowerCase()===String(peer.address).toLowerCase())).map((p,i)=>makeCard(p,'peer',i));
 		const offlineCards=offlineItems.map((p,i)=>makeCard(p,'member',i));
-		const localAddresses=String(selectedNetwork.ip_address||'').split(/[\\s,]+/).map(a=>a.replace(/\\/[0-9]+$/,'')).filter(Boolean);
+		const localAddresses=String(selectedNetwork.ip_address||'').split(/[\s,]+/).map(a=>a.replace(/\/[0-9]+$/,'')).filter(Boolean);
 		const localDevice=memberList.find(d=>String(d.id||'').toLowerCase()===nodeId.toLowerCase())||{};
 		const localCard={x:centerX,y:topY,width:nodeWidth,height:Math.max(L.localCardMinHeightComfortable,L.cardBaseHeight+titleLineHeight+localAddresses.length*detailLineHeight),
 			titleLines:wrapText(_('Me')+'  {'+nodeId+'}',L.localTitleMaxChars),detailRows:[],state:true,version:this._ztVersion||'',
