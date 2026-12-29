@@ -1041,7 +1041,8 @@ set_members_only()
 
 peer_is_member()
 {
-	local _node="$(printf '%s' "$1" | tr 'A-F' 'a-f')"
+	local _node
+	_node="$(printf '%s' "$1" | tr 'A-F' 'a-f')"
 	uci -q show "$CONFIG" 2>/dev/null | grep -Fq "_$_node=network_peer"
 }
 get_peers()
@@ -1278,6 +1279,7 @@ case "$1" in
 			setMembersOnly)
 				read -r input
 				json_load "$input"
+				enabled=''
 				json_get_var enabled enabled
 				json_cleanup
 				set_members_only "$enabled"
