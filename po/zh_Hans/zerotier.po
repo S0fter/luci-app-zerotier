@@ -403,11 +403,10 @@ msgstr "IP 动态伪装"
 msgid "Members"
 msgstr "成员"
 
-associated with the selected network."
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1436
 msgid ""
 "Members are configured per network. Peers are live local VL1 observations "
-associated with the selected network."
+"associated with the selected network."
 msgstr "成员按网络单独配置。Peers 是与所选网络关联的本地 VL1 实时观测结果。"
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:105

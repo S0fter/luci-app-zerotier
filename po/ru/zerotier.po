@@ -414,11 +414,10 @@ msgstr "Маскарадинг"
 msgid "Members"
 msgstr "Участники"
 
-associated with the selected network."
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1436
 msgid ""
 "Members are configured per network. Peers are live local VL1 observations "
-associated with the selected network."
+"associated with the selected network."
 msgstr ""
 "Участники задаются отдельно для каждой сети. Пиры — это текущие локальные "
 "наблюдения VL1, относящиеся к выбранной сети."

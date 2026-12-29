@@ -397,11 +397,10 @@ msgstr ""
 msgid "Members"
 msgstr ""
 
-associated with the selected network."
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1436
 msgid ""
 "Members are configured per network. Peers are live local VL1 observations "
-associated with the selected network."
+"associated with the selected network."
 msgstr ""
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:105

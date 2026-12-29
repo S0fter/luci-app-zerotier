@@ -405,11 +405,10 @@ msgstr "NAT"
 msgid "Members"
 msgstr "成員"
 
-associated with the selected network."
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:1436
 msgid ""
 "Members are configured per network. Peers are live local VL1 observations "
-associated with the selected network."
+"associated with the selected network."
 msgstr "成員依網路分別設定。Peers 是與所選網路關聯的本機 VL1 即時觀測結果。"
 
 #: applications/luci-app-zerotier/htdocs/luci-static/resources/view/zerotier/overview.js:105
