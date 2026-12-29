@@ -799,8 +799,14 @@ return view.extend({
 		const L = TOPOLOGY_LAYOUT;
 		const SVG_NS = L.svgNamespace;
 		const networkList = Array.isArray(networks) ? networks : [];
-		const peerList = Array.isArray(peers) ? peers.slice() : [];
+		const allPeerList = Array.isArray(peers) ? peers.slice() : [];
 		const deviceList = Array.isArray(devices) ? devices : [];
+		if (!this._selectedNetworkId || !networkList.some(function(item) { return item.network_id === this._selectedNetworkId; }, this))
+			this._selectedNetworkId = networkList.length ? networkList[0].network_id : '';
+		const selectedNetworkId = this._selectedNetworkId;
+		const selectedNetwork = networkList.find(function(item) { return item.network_id === selectedNetworkId; }) || {};
+		const memberList = deviceList.filter(function(device) { return device.network_id === selectedNetworkId; });
+		const peerList = allPeerList.filter(function(peer) { return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(selectedNetworkId) !== -1; });
 		const pingResults = this._pingResults || (this._pingResults = {});
 		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
 		const cardChecks = this._cardChecks || {};
@@ -1064,7 +1070,7 @@ return view.extend({
 
 		function addCard(card) {
 			const group = svgElement('g', { 'data-node': card.key }, null);
-			const isPeer = card.kind === 'peer';
+			const isPeer = card.kind === 'peer' || card.kind === 'member';
 			const isLocal = card.kind === 'local';
 			const warning = card.state === 'warn';
 			const stroke = card.selected ? 'var(--primary-color-high, #527da5)' : card.offline ? 'var(--border-color-medium, #999)' :
@@ -1354,12 +1360,16 @@ return view.extend({
 					self.redrawTopology();
 				});
 			}
+			if (card.kind === 'network') {
+				group.style.cursor = 'pointer';
+				group.addEventListener('click', function() {
+					self._selectedNetworkId = card.networkId;
+					self.redrawTopology();
+				});
+			}
 			elements.push(group);
 		}
 
-		const networkCards = networkList.map(function(item, index) {
-			return makeCard(item, 'network', index);
-		});
 		const observedIds = {};
 		peerList.forEach(function(peer) { observedIds[String(peer.address || '').toLowerCase()] = true; });
 		const memberItems = memberList.map(function(device) {
