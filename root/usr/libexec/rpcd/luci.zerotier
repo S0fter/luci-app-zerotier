@@ -1264,7 +1264,7 @@ get_peers()
 	json_add_array "peers"
 	json_set_namespace "input"
 	local _index=1 _ipath
-	local address version role tunneled latency link preferred active expired alias network_ids icon_index _network
+	local address version role tunneled latency link preferred active expired alias network_ids icon_index _network _peer_node
 	local _path_address _path_active _path_expired
 	while json_is_a "$_index" object; do
 		json_select "$_index"
@@ -1316,7 +1316,8 @@ get_peers()
 		json_add_array "network_ids"
 		for _network in $network_ids; do json_add_string "" "$_network"; done
 		json_close_array
-		icon_index="$(uci -q get "$CONFIG.$address.icon_index" 2>/dev/null)"
+		 _peer_node="$(printf '%s' "$address" | tr 'A-F' 'a-f')"
+		icon_index="$(uci -q get "$CONFIG.$_peer_node.icon_index" 2>/dev/null)"
 		case "$icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) icon_index=0 ;; esac
 		json_add_int "icon_index" "$icon_index"
 		local _known_address
