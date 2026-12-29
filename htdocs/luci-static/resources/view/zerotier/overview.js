@@ -1551,7 +1551,7 @@ return view.extend({
 		}).finally(L.bind(function() {
 			targets.forEach(function(target) {
 				const parts = target.split('\t');
-				const key = parts[0] + '|' + parts[1];
+				const key = parts[0] + '|' + parts[1] + '|' + parts[2];
 				if (checks[key] && checks[key].nud === 'running')
 					checks[key].nud = 'UNKNOWN';
 			});
@@ -1624,7 +1624,7 @@ return view.extend({
 		const checks = this._cardChecks || (this._cardChecks = {});
 		targets.forEach(function(target) {
 			const parts = target.split('\t');
-			pingInFlight[parts[0] + '|' + parts[1]] = true;
+			pingInFlight[parts[0] + '|' + parts[1] + '|' + parts[2]] = true;
 			const key = parts[0] + '|' + parts[1];
 			checks[key] = checks[key] || {};
 			delete checks[key].nud;
@@ -1638,7 +1638,7 @@ return view.extend({
 				throw new Error(result.error || _('Device check failed'));
 			const results = Array.isArray(result.results) ? result.results : [];
 			results.forEach(function(item) {
-				const key = item.node + '|' + item.ip;
+				const key = item.network + '|' + item.node + '|' + item.ip;
 				pingResults[key] = {
 					received: Number(item.received) || 0,
 					avg: Number(item.avg_ms) || 0
@@ -1658,7 +1658,7 @@ return view.extend({
 		}).finally(L.bind(function() {
 			targets.forEach(function(target) {
 				const parts = target.split('\t');
-				delete pingInFlight[parts[0] + '|' + parts[1]];
+				delete pingInFlight[parts[0] + '|' + parts[1] + '|' + parts[2]];
 				const key = parts[0] + '|' + parts[1];
 				if (checks[key] && checks[key].ping === 'running')
 					checks[key].ping = false;
@@ -1955,9 +1955,14 @@ return view.extend({
 			switchTab('events');
 		});
 
-		return Promise.all([
-			status.render(),
-			m.render()
+		return callGetUiState().catch(function(err) {
+			console.debug('luci-app-zerotier getUiState:', err);
+			return {};
+		}).then(function(state) {
+			self._membersOnly = state?.zerotier?.members_only === true;
+			return Promise.all([
+				status.render(),
+				m.render()
 			]);
 		}).then(function(nodes) {
 			panelConfig.appendChild(nodes[1]);
