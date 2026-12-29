@@ -1529,7 +1529,7 @@ return view.extend({
 		const checks = this._cardChecks || (this._cardChecks = {});
 		targets.forEach(function(target) {
 			const parts = target.split('\t');
-			const key = parts[0] + '|parts[0] + '|' + parts[1] + '|' + parts[2] + '|' + parts[2] + '|' + parts[2];
+			const key = parts[0] + '|' + parts[1] + '|' + parts[2];
 			checks[key] = checks[key] || {};
 			delete checks[key].ping;
 			checks[key].nud = 'running';
@@ -1542,7 +1542,7 @@ return view.extend({
 				throw new Error(result.error || _('Device check failed'));
 			const results = Array.isArray(result.results) ? result.results : [];
 			results.forEach(function(item) {
-				const key = item.network + '|' + item.network + '|' + item.node + '|' + item.ip;
+				const key = item.network + '|' + item.node + '|' + item.ip;
 				checks[key] = checks[key] || {};
 				checks[key].nud = item.accepted ? (item.state || 'PROBE') : 'ERROR';
 			});
@@ -1551,7 +1551,7 @@ return view.extend({
 		}).finally(L.bind(function() {
 			targets.forEach(function(target) {
 				const parts = target.split('\t');
-				const key = parts[0] + '|parts[0] + '|' + parts[1] + '|' + parts[2] + '|' + parts[2] + '|' + parts[2];
+			const key = parts[0] + '|' + parts[1] + '|' + parts[2];
 				if (checks[key] && checks[key].nud === 'running')
 					checks[key].nud = 'UNKNOWN';
 			});
@@ -1624,8 +1624,8 @@ return view.extend({
 		const checks = this._cardChecks || (this._cardChecks = {});
 		targets.forEach(function(target) {
 			const parts = target.split('\t');
-			pingInFlight[parts[0] + '|parts[0] + '|' + parts[1] + '|' + parts[2] + '|' + parts[2] + '|' + parts[2]] = true;
-			const key = parts[0] + '|parts[0] + '|' + parts[1] + '|' + parts[2] + '|' + parts[2];
+			pingInFlight[parts[0] + '|' + parts[1] + '|' + parts[2]] = true;
+			const key = parts[0] + '|' + parts[1] + '|' + parts[2];
 			checks[key] = checks[key] || {};
 			delete checks[key].nud;
 			checks[key].ping = 'running';
@@ -1638,7 +1638,7 @@ return view.extend({
 				throw new Error(result.error || _('Device check failed'));
 			const results = Array.isArray(result.results) ? result.results : [];
 			results.forEach(function(item) {
-				const key = item.network + '|' + item.network + '|' + item.node + '|' + item.ip;
+				const key = item.network + '|' + item.node + '|' + item.ip;
 				pingResults[key] = {
 					received: Number(item.received) || 0,
 					avg: Number(item.avg_ms) || 0
@@ -1658,8 +1658,8 @@ return view.extend({
 		}).finally(L.bind(function() {
 			targets.forEach(function(target) {
 				const parts = target.split('\t');
-				delete pingInFlight[parts[0] + '|parts[0] + '|' + parts[1] + '|' + parts[2] + '|' + parts[2] + '|' + parts[2]];
-				const key = parts[0] + '|parts[0] + '|' + parts[1] + '|' + parts[2] + '|' + parts[2];
+			pingInFlight[parts[0] + '|' + parts[1] + '|' + parts[2]] = true;
+			const key = parts[0] + '|' + parts[1] + '|' + parts[2];
 				if (checks[key] && checks[key].ping === 'running')
 					checks[key].ping = false;
 			});
