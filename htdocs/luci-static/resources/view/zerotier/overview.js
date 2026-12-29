@@ -218,7 +218,7 @@ const callClearEvents = rpc.declare({
 const callPingPeer = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'pingPeer',
-	params: [ 'node', 'ip' ],
+	params: [ 'network', 'node', 'ip' ],
 	expect: { '': {} }
 });
 
@@ -247,6 +247,19 @@ const callSetPeerAlias = rpc.declare({
 	object: 'luci.zerotier',
 	method: 'setPeerAlias',
 	params: [ 'node', 'alias' ],
+	expect: { '': {} }
+});
+
+const callGetUiState = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'getUiState',
+	expect: { '': {} }
+});
+
+const callSetMembersOnly = rpc.declare({
+	object: 'luci.zerotier',
+	method: 'setMembersOnly',
+	params: [ 'enabled' ],
 	expect: { '': {} }
 });
 
@@ -408,101 +421,108 @@ return view.extend({
 		});
 	},
 
-	render_network(networkData, index) {
-		const qrOk = this.qrFeature === true;
-		const fields = [
-			[_('Network Name'), networkData.name],
-			[_('Network ID'), (function() {
-				const id = networkData.network_id || '';
-				if (!id)
-					return '';
-
-				const children = [
-					E('span', { style: 'font-family:monospace' }, id)
-				];
-
-				if (qrOk) {
-					children.push('\u00a0');
-					children.push(makeQRButton(id));
-				}
-
-				return E('span', {}, children);
-			})()],
-			[_('Network Device'), networkData.device_name],
-			[_('Type'), networkData.type],
-			[_('Status'), networkData.status],
-			[_('MAC Address'), networkData.mac],
-			[_('IP Address'), networkData.ip_address],
-			[_('MTU'), networkData.mtu],
-			[_('Received'), '%1024mB'.format(networkData.rx_bytes ?? 0)],
-			[_('Sent'), '%1024mB'.format(networkData.tx_bytes ?? 0)]
-		];
-
-		const rows = fields.map(function(field) {
-			return E('tr', { class: 'tr' }, [
-				E('td', { class: 'td left', width: '25%' }, field[0]),
-				E('td', { class: 'td left', width: '25%' }, field[1])
-			]);
-		});
-
-		return E('table', {
-			class: 'table',
-			style: (index > 0 ? 'margin-top:1.25em;' : '') +
-			'border-bottom:1px solid var(--border-color-medium,#ddd);padding-bottom:0.75em'
-		}, rows);
-	},
 
 	renderNetworks(data) {
 		if (!Array.isArray(data) || data.length === 0)
 			return E('div', {}, _('No networks.'));
-
-		const tables = data.map(function(networkData, index) {
-			return this.render_network(networkData, index);
-		}, this);
-
+		const fields = [
+			{ label: _('Network Name'), value: function(n) { return n.name || '—'; } },
+			{ label: _('Network ID'), value: function(n) {
+				const id = n.network_id || '';
+				return id ? E('span', { style: 'white-space:nowrap;font-family:monospace' }, [
+					id, this.qrFeature ? ' ' : '', this.qrFeature ? makeQRButton(id) : ''
+				]) : '—';
+			}.bind(this) },
+			{ label: _('Network Device'), value: function(n) { return n.device_name || '—'; } },
+			{ label: _('Type'), value: function(n) { return n.type || '—'; } },
+			{ label: _('Status'), value: function(n) { return n.status || '—'; } },
+			{ label: _('MAC Address'), value: function(n) { return n.mac || '—'; } },
+			{ label: _('IP Address'), value: function(n) { return n.ip_address || '—'; } },
+			{ label: _('MTU'), value: function(n) { return n.mtu || '—'; } },
+			{ label: _('Received'), value: function(n) { return '%1024mB'.format(n.rx_bytes ?? 0); } },
+			{ label: _('Sent'), value: function(n) { return '%1024mB'.format(n.tx_bytes ?? 0); } }
+		];
+		const rows = fields.map(function(field) {
+			return E('tr', { class: 'tr' }, [
+				E('th', { class: 'th left', style: 'position:sticky;left:0;z-index:1;background:var(--background-color-high,var(--background-color-medium));white-space:nowrap' }, field.label),
+				...data.map(function(network) { return E('td', { class: 'td left', style: 'min-width:15em;vertical-align:top' }, field.value(network)); })
+			]);
+		});
 		return E('div', {}, [
-			E('h3', {}, _('Network Information')),
-			E('div', { class: 'cbi-map-descr' },
-				_('Joined networks reported by the ZeroTier service.')),
-			...tables
+			E('h3', { style: 'text-align:center' }, _('Network Information')),
+			E('div', { class: 'cbi-map-descr', style: 'text-align:center;margin-bottom:0.8em' }, _('Joined networks reported by the ZeroTier service.')),
+			E('div', { style: 'overflow-x:auto;max-width:100%' }, E('table', { class: 'table', style: 'min-width:max-content' }, [
+				E('tr', { class: 'tr table-titles' }, [
+					E('th', { class: 'th left', style: 'position:sticky;left:0;z-index:2;background:var(--background-color-high,var(--background-color-medium))' }, _('Property')),
+					...data.map(function(network) { return E('th', { class: 'th center', style: 'min-width:15em' }, network.name || network.network_id || _('Network')); })
+				]),
+				...rows
+			]))
 		]);
 	},
 
 	renderPeers(data) {
-		if (!Array.isArray(data) || data.length === 0)
-			return E('div', {}, _('No peers.'));
-
-		const rows = data.map(function(peerData, index) {
-			return E('tr', {
-				class: `tr cbi-rowstyle-${(index % 2) + 1}`
-			}, [
-				E('td', { class: 'td left' }, [ makeDeviceIcon(peerData.icon_index ?? 0, 18), ' ', peerData.alias || peerData.address || '—', peerData.alias ? ' {' + peerData.address + '}' : '' ]),
-				E('td', { class: 'td left' }, Array.isArray(peerData.network_ids) && peerData.network_ids.length ? peerData.network_ids.join(', ') : '—'),
-				E('td', { class: 'td center' }, peerData.version || '—'),
-				E('td', { class: 'td center' }, peerData.role || '—'),
-				E('td', { class: 'td right' }, peerData.latency || '—'),
-				E('td', { class: 'td center' }, peerData.link || '—'),
-				E('td', { class: 'td left' }, peerData.path || '—')
+		const self = this;
+		const all = Array.isArray(data) ? data.slice() : [];
+		const membersOnly = this._membersOnly === true;
+		const filtered = membersOnly ? all.filter(function(peer) { return peer.member === true; }) : all;
+		const columns = [
+			{ key: 'peer', label: _('Peer'), tip: _('Peer alias and ZeroTier Node ID'), value: function(p) { return p.alias || p.address || ''; } },
+			{ key: 'networks', label: _('Networks'), tip: _('Networks where this peer was observed'), value: function(p) { return (p.network_ids || []).join(', '); } },
+			{ key: 'version', label: _('Version'), tip: _('ZeroTier version reported by this peer'), value: function(p) { return p.version || ''; } },
+			{ key: 'role', label: _('Role'), tip: _('ZeroTier peer role'), value: function(p) { return p.role || ''; } },
+			{ key: 'latency', label: _('Latency, ms'), tip: _('Reported peer latency in milliseconds'), value: function(p) { return Number(p.latency) || 0; } },
+			{ key: 'link', label: _('Link'), tip: _('DIRECT or RELAY path classification'), value: function(p) { return p.link || ''; } },
+			{ key: 'path', label: _('Path'), tip: _('Preferred peer path address'), value: function(p) { return p.path || ''; } }
+		];
+		const sort = this._peerSort || (this._peerSort = { key: 'peer', desc: false });
+		const activeColumn = columns.find(function(c) { return c.key === sort.key; }) || columns[0];
+		filtered.sort(function(a, b) {
+			const av = activeColumn.value(a), bv = activeColumn.value(b);
+			const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv :
+				String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' });
+			return sort.desc ? -cmp : cmp;
+		});
+		const header = E('tr', { class: 'tr table-titles' }, columns.map(function(col) {
+			const active = sort.key === col.key;
+			return E('th', { class: 'th', title: col.tip, style: 'cursor:pointer;white-space:nowrap',
+				click: function() {
+					if (sort.key === col.key) sort.desc = !sort.desc;
+					else { sort.key = col.key; sort.desc = false; }
+					self.refreshPeers();
+				}
+			}, col.label + (active ? (sort.desc ? ' ▼' : ' ▲') : ''));
+		}));
+		const rows = filtered.map(function(p, i) {
+			return E('tr', { class: 'tr cbi-rowstyle-' + ((i % 2) + 1) }, [
+				E('td', { class: 'td left', title: p.address || '' }, [ makeDeviceIcon(p.icon_index ?? 0, 18), ' ', p.alias || p.address || '—', p.alias ? ' {' + p.address + '}' : '' ]),
+				E('td', { class: 'td left' }, (p.network_ids || []).join(', ') || '—'),
+				E('td', { class: 'td center' }, p.version || '—'),
+				E('td', { class: 'td center' }, p.role || '—'),
+				E('td', { class: 'td right' }, p.latency || '—'),
+				E('td', { class: 'td center' }, p.link || '—'),
+				E('td', { class: 'td left' }, p.path || '—')
 			]);
 		});
-
-		return E('div', {}, [
-			E('h3', {}, _('Peer Information')),
-			E('div', { class: 'cbi-map-descr' },
-				_('Peers and paths reported by the ZeroTier service.')),
-			E('table', { class: 'table' }, [
-				E('tr', { class: 'tr table-titles' }, [
-					E('th', { class: 'th left' }, _('Peer')),
-					E('th', { class: 'th left' }, _('Networks')),
-					E('th', { class: 'th center' }, _('Version')),
-					E('th', { class: 'th center' }, _('Role')),
-					E('th', { class: 'th right' }, _('Latency, ms')),
-					E('th', { class: 'th center' }, _('Link')),
-					E('th', { class: 'th left' }, _('Path'))
-				]),
-				...rows
-			])
+		const toggle = E('label', { style: 'display:flex;align-items:center;gap:0.45em;white-space:nowrap;font-weight:normal' }, [
+			E('input', { type: 'checkbox', checked: membersOnly, change: function(ev) { self.setMembersOnly(ev.target.checked); } }),
+			_('Members only')
 		]);
+		return E('div', {}, [
+			E('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap' }, [
+				E('h3', { style: 'margin:0' }, _('Peer Information')), toggle
+			]),
+			E('div', { class: 'cbi-map-descr' }, _('Peers and paths reported by the ZeroTier service.')),
+			E('table', { class: 'table' }, [header, ...rows]),
+			filtered.length ? '' : E('div', { class: 'cbi-map-descr' }, membersOnly ? _('No configured members are currently observed.') : _('No peers.'))
+		]);
+	},
+
+	setMembersOnly(enabled) {
+		this._membersOnly = enabled === true;
+		return callSetMembersOnly(this._membersOnly ? '1' : '0').catch(function(err) {
+			console.debug('luci-app-zerotier setMembersOnly:', err);
+		}).finally(L.bind(function() { this.refreshPeers(); this.redrawTopology(); }, this));
 	},
 
 	refreshNetworks() {
@@ -544,6 +564,10 @@ return view.extend({
 					const split = value.indexOf('\t');
 					let time = split >= 0 ? value.slice(0, split) : '';
 					let text = split >= 0 ? value.slice(split + 1) : value;
+					if (split < 0) {
+						const iso = text.match(/^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\\s+(.*)$/);
+						if (iso) { time = iso[1]; text = iso[2]; }
+					}
 					if (time === 'SYSLOG' || text.indexOf('logread: ') === 0) {
 						if (text.indexOf('logread: ') === 0)
 							text = text.slice(9);
@@ -761,8 +785,9 @@ return view.extend({
 	showDevicesManager(networks, devices) {
 		const self = this;
 		const sections = [];
-		const networkList = (networks || []).slice();
-		(devices || []).forEach(function(device) {
+		const selectedId = this._selectedNetworkId || ((networks || [])[0] || {}).network_id || '';
+		const networkList = (networks || []).filter(function(network) { return network.network_id === selectedId; }).slice();
+		(devices || []).filter(function(device) { return device.network_id === selectedId; }).forEach(function(device) {
 			if (!networkList.some(function(network) { return network.network_id === device.network_id; }))
 				networkList.push({ network_id: device.network_id, name: _('Unjoined network') });
 		});
