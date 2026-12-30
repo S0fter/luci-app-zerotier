@@ -1041,9 +1041,15 @@ set_members_only()
 
 peer_is_member()
 {
-	local _node
-	_node="$(printf '%s' "$1" | tr 'A-F' 'a-f')"
-	uci -q show "$CONFIG" 2>/dev/null | grep -Fq "_$_node=network_peer"
+	local _node="$1" _sections _section _section_node
+	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
+	for _section in $_sections; do
+		case "$_section" in ????????????????_??????????) ;; *) continue ;; esac
+		_section_node="$(printf '%s' "$_section" | sed 's/.*_//' | tr 'A-F' 'a-f')"
+		[ "$_section_node" = "$_node" ] && return 0
+	done
+	return 1
 }
 get_peers()
 {
