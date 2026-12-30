@@ -828,7 +828,7 @@ ping_peer()
 record_peer_events()
 (
 	. /usr/share/libubox/jshn.sh
-	local _dir="/tmp/luci-app-zerotier"
+	local _dir="/tmp/lib/luci-app-zerotier"
 	local _log="$_dir/events.log"
 	local _state="$_dir/peer-state.tsv" _new="$_dir/peer-state.new"
 	local _lock="$_dir/events.lock" _logtmp="$_dir/logread.new"
@@ -995,7 +995,7 @@ EOF
 
 clear_events()
 {
-	local _dir="/tmp/luci-app-zerotier"
+	local _dir="/tmp/lib/luci-app-zerotier"
 	mkdir -p "$_dir" || { json_error "Unable to access event log"; return 1; }
 	: > "$_dir/events.log" || { json_error "Unable to clear event log"; return 1; }
 	json_init
@@ -1012,10 +1012,10 @@ get_events()
 	json_init
 	json_add_object "zerotier"
 	json_add_array "events"
-	if [ -f /tmp/luci-app-zerotier/events.log ]; then
+	if [ -f /tmp/lib/luci-app-zerotier/events.log ]; then
 		while IFS= read -r _line; do
 			json_add_string "" "$_line"
-		done < /tmp/luci-app-zerotier/events.log
+		done < /tmp/lib/luci-app-zerotier/events.log
 	fi
 	json_close_array
 	json_close_object
@@ -1026,7 +1026,7 @@ get_events()
 get_ui_state()
 {
 	local _enabled=0
-	[ "$(cat /tmp/luci-app-zerotier/members-only 2>/dev/null)" = "1" ] && _enabled=1
+	[ "$(cat /tmp/lib/luci-app-zerotier/members-only 2>/dev/null)" = "1" ] && _enabled=1
 	json_init; json_add_object "zerotier"; json_add_boolean "members_only" "$_enabled"; json_close_object; json_dump; json_cleanup
 }
 
@@ -1034,8 +1034,8 @@ set_members_only()
 {
 	local _enabled="$1"
 	case "$_enabled" in 1|true) _enabled=1 ;; *) _enabled=0 ;; esac
-	mkdir -p /tmp/luci-app-zerotier || { json_error "Unable to access temporary state"; return 1; }
-	printf '%s\n' "$_enabled" > /tmp/luci-app-zerotier/members-only || { json_error "Unable to save temporary state"; return 1; }
+	mkdir -p /tmp/lib/luci-app-zerotier || { json_error "Unable to access temporary state"; return 1; }
+	printf '%s\n' "$_enabled" > /tmp/lib/luci-app-zerotier/members-only || { json_error "Unable to save temporary state"; return 1; }
 	json_init; json_add_object "zerotier"; json_add_boolean "result" 1; json_close_object; json_dump; json_cleanup
 }
 
