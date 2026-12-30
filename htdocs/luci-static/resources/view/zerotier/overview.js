@@ -284,6 +284,54 @@ function hasNetworkId(id) {
 	return typeof id === 'string' && id.trim() !== '';
 }
 
+function isEnabled(value) {
+	return value === true || value === 1 || value === '1' || value === 'true';
+}
+
+const TOPOLOGY_SCALE = 1.2;
+const TOPOLOGY_SCALE_KEYS = [
+	'peerCardRadius', 'squareCardRadius', 'peerTitleLeftOffset',
+	'deviceIconSize', 'deviceIconOffsetX', 'deviceIconOffsetY',
+	'networkIconSize', 'networkIconOffsetX', 'networkIconOffsetY',
+	'networkTitleLeftOffset', 'squareTitleLeftOffset', 'pingStatsRightOffset',
+	'nodeWidthComfortable', 'nodeWidthBalanced', 'nodeWidthCompact',
+	'titleFontComfortable', 'titleFontBalanced', 'titleFontCompact',
+	'detailFontComfortable', 'detailFontBalanced', 'detailFontCompact',
+	'titleLineHeightComfortable', 'titleLineHeightBalanced', 'titleLineHeightCompact',
+	'detailLineHeightComfortable', 'detailLineHeightBalanced', 'detailLineHeightCompact',
+	'columnGap', 'outerGap', 'topOffset', 'rowGap', 'cardRadius',
+	'cardBaseHeight', 'cardTextTopOffset', 'titleLeftOffset', 'titleTopOffset',
+	'detailLeftOffset', 'dotOffsetX', 'dotOffsetY', 'dotRadius',
+	'cardStrokeWidth', 'linkStrokeWidth', 'peerIpOffsetX',
+	'roleBadgeTextBaselineOffset', 'cardHoverStrokeWidth',
+	'columnHeaderOffsetY', 'columnHeaderFontIncrease', 'svgBottomPadding',
+	'cardMinHeightComfortable', 'cardMinHeightCompact',
+	'localCardMinHeightComfortable', 'localCardMinHeightCompact',
+	'roleBadgeHeight', 'roleBadgeRight', 'roleBadgeTop', 'roleBadgeFont',
+	'planetBadgeWidth', 'leafBadgeWidth', 'svgMinWidth',
+	'pathFontSizeReduction', 'pathCharsReduction', 'peerIpLineHeightReduction',
+	'networkIfaceGap'
+];
+
+function getScaledTopologyLayout() {
+	const layout = Object.assign({}, TOPOLOGY_LAYOUT);
+	TOPOLOGY_SCALE_KEYS.forEach(function(key) {
+		layout[key] = Math.round(layout[key] * TOPOLOGY_SCALE * 10) / 10;
+	});
+	return layout;
+}
+
+function makeMembersOnlyToggle(view) {
+	const input = E('input', { type: 'checkbox' });
+	input.checked = isEnabled(view._membersOnly);
+	input.addEventListener('change', function() {
+		view.setMembersOnly(input.checked);
+	});
+	return E('label', {
+		style: 'display:flex;align-items:center;gap:0.45em;white-space:nowrap;font-weight:normal'
+	}, [ input, _('Members only') ]);
+}
+
 function validateIPv4Address(value) {
 	if (!value)
 		return '';
@@ -464,8 +512,8 @@ return view.extend({
 	renderPeers(data) {
 		const self = this;
 		const all = Array.isArray(data) ? data.slice() : [];
-		const membersOnly = this._membersOnly === true;
-		const filtered = membersOnly ? all.filter(function(peer) { return peer.member === true; }) : all;
+		const membersOnly = isEnabled(this._membersOnly);
+		const filtered = membersOnly ? all.filter(function(peer) { return isEnabled(peer.member); }) : all;
 		const columns = [
 			{ key: 'peer', label: _('Peer'), tip: 'Peer alias and ZeroTier Node ID', value: function(p) { return p.alias || p.address || ''; } },
 			{ key: 'networks', label: _('Networks'), tip: 'Networks where this peer was observed', value: function(p) { return (p.network_ids || []).join(', '); } },
@@ -504,10 +552,7 @@ return view.extend({
 				E('td', { class: 'td left' }, p.path || '—')
 			]);
 		});
-		const toggle = E('label', { style: 'display:flex;align-items:center;gap:0.45em;white-space:nowrap;font-weight:normal' }, [
-			E('input', { type: 'checkbox', checked: membersOnly, change: function(ev) { self.setMembersOnly(ev.target.checked); } }),
-			'Members only'
-		]);
+		const toggle = makeMembersOnlyToggle(this);
 		return E('div', {}, [
 			E('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap' }, [
 				E('h3', { style: 'margin:0' }, _('Peer Information')), toggle
@@ -840,7 +885,7 @@ return view.extend({
 	},
 
 	renderTopology(networks, peers, nodeInfo, devices) {
-		const L = TOPOLOGY_LAYOUT;
+		const L = getScaledTopologyLayout();
 		const SVG_NS = L.svgNamespace;
 		const networkList = Array.isArray(networks) ? networks : [];
 		const allPeerList = Array.isArray(peers) ? peers.slice() : [];
@@ -1318,7 +1363,7 @@ return view.extend({
 						span.addEventListener('click', function(ev) {
 							ev.preventDefault();
 							ev.stopPropagation();
-							const key = card.peerId + '|' + entry.ip;
+							const key = selectedNetworkId + '|' + card.peerId + '|' + entry.ip;
 							if (pingInFlight[key])
 								return;
 							pingInFlight[key] = true;
@@ -1423,7 +1468,7 @@ return view.extend({
 			}),'network',index);
 			card.networkId=item.network_id; card.selected=item.network_id===selectedNetworkId; return card;
 		});
-		const peerCards=peerList.filter(peer=>!self._membersOnly||memberList.some(d=>String(d.id).toLowerCase()===String(peer.address).toLowerCase())).map((p,i)=>makeCard(p,'peer',i));
+		const peerCards=peerList.filter(peer=>!isEnabled(self._membersOnly)||memberList.some(d=>String(d.id).toLowerCase()===String(peer.address).toLowerCase())).map((p,i)=>makeCard(p,'peer',i));
 		const offlineCards=offlineItems.map((p,i)=>makeCard(p,'member',i));
 		const localAddresses=String(selectedNetwork.ip_address||'').split(/[\s,]+/).map(a=>a.replace(/\/[0-9]+$/,'')).filter(Boolean);
 		const localDevice=memberList.find(d=>String(d.id||'').toLowerCase()===nodeId.toLowerCase())||{};
@@ -1442,9 +1487,7 @@ return view.extend({
 		const checkButton=E('button',{class:'btn cbi-button cbi-button-action',type:'button',click:function(){checkButton.disabled=true;self.checkDevices().finally(()=>checkButton.disabled=false);}},_('Check'));
 		const discoverButton=E('button',{class:'btn cbi-button cbi-button-action',type:'button',title:_('Trigger Linux neighbor discovery'),click:function(){discoverButton.disabled=true;self.discoverDevices().finally(()=>discoverButton.disabled=false);}},'NUD');
 		const manageButton=E('button',{class:'btn cbi-button cbi-button-action',type:'button',style:'margin-left:auto',click:function(){self.showDevicesManager(networkList,deviceList);}},_('Manage configured devices'));
-		const membersOnly=E('label',{style:'display:flex;align-items:center;justify-content:center;gap:.4em;font-weight:normal'},[
-			E('input',{type:'checkbox',checked:this._membersOnly===true,change:ev=>self.setMembersOnly(ev.target.checked)}),_('Members only')
-		]);
+		const membersOnly=makeMembersOnlyToggle(this);
 		const actions=E('div',{style:'display:flex;align-items:center;gap:.5em;width:100%'},[checkButton,discoverButton,E('div',{style:'flex:1'}),manageButton]);
 		const headers=E('div',{style:'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:'+(L.columnGap/width*100)+'%;padding:0 '+(L.outerGap/width*100)+'%;width:100%;box-sizing:border-box;align-items:center'},[
 			E('div',{style:'text-align:center;font-size:'+(titleFont+L.columnHeaderFontIncrease)+'px;font-weight:600'},_('Joined networks')),
@@ -1960,7 +2003,7 @@ return view.extend({
 			console.debug('luci-app-zerotier getUiState:', err);
 			return {};
 		}).then(function(state) {
-			self._membersOnly = state?.zerotier?.members_only === true;
+			self._membersOnly = isEnabled(state?.zerotier?.members_only);
 			return Promise.all([
 				status.render(),
 				m.render()
