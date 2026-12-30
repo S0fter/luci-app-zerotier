@@ -1239,7 +1239,7 @@ return view.extend({
 			if (card.offline) {
 				badgeText = 'OFFLINE';
 				badgeColor = 'var(--text-color-medium, #888)';
-				badgeWidth = 58;
+				badgeWidth = 58 * TOPOLOGY_SCALE;
 			}
 			else if (card.role === 'PLANET' || card.role === 'LEAF') {
 				badgeText = card.role;
@@ -1249,14 +1249,14 @@ return view.extend({
 			else if (isLocal) {
 				badgeText = 'LOCAL';
 				badgeColor = L.localBadgeColor;
-				badgeWidth = 48;
+				badgeWidth = 48 * TOPOLOGY_SCALE;
 			}
 			else if (card.kind === 'network') {
 				badgeText = card.status;
 				badgeColor = card.state === true ? L.networkBadgeColor :
 					card.state === false ? 'var(--error-color-high, #b44)' :
 					card.state === 'warn' ? 'var(--warn-color-high, #c58b22)' : 'var(--text-color-medium, #777)';
-				badgeWidth = Math.min(112, Math.max(38, badgeText.length * 5.5 + 14));
+				badgeWidth = Math.min(112 * TOPOLOGY_SCALE, Math.max(38 * TOPOLOGY_SCALE, (badgeText.length * 5.5 + 14) * TOPOLOGY_SCALE));
 			}
 			if (badgeText) {
 				const badgeX = card.x + card.width - badgeWidth - L.roleBadgeRight;
