@@ -456,6 +456,18 @@ $_pairs
 EOF
 		set +f
 	fi
+	# Preserve last-known network mappings while the peer remains in listpeers.
+	# NUD may temporarily move a neighbor entry to FAILED; that must not make a
+	# still-reported ZeroTier peer disappear from the topology.
+	if [ -f "$_current" ] && [ -n "$_peer_ids" ]; then
+		while IFS="$(printf '\t')" read -r _network _node _ip _mac _state; do
+			case " $_peer_ids " in *" $_node "*) ;; *) continue ;; esac
+			printf '%s\n' "$_pairs" | awk -F '\t' -v n="$_network" '$1 == n { found = 1 } END { exit !found }' || continue
+			if ! awk -F '\t' -v n="$_network" -v d="$_node" '$1 == n && $2 == d { found = 1 } END { exit !found }' "$_tmp"; then
+				printf '%s\t%s\t%s\t%s\t%s\n' "$_network" "$_node" "$_ip" "$_mac" "$_state" >> "$_tmp"
+			fi
+		done < "$_current"
+	fi
 	sort -u "$_tmp" -o "$_tmp"
 	mv "$_tmp" "$_current"
 }
