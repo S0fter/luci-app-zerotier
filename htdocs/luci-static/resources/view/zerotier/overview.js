@@ -160,17 +160,17 @@ function makeNetworkIcon(index, size) {
 	if (index < 1 || index > 9)
 		return svg;
 	const badge = document.createElementNS(ns, 'circle');
-	badge.setAttribute('cx', '73');
-	badge.setAttribute('cy', '73');
-	badge.setAttribute('r', '14.5');
+	badge.setAttribute('cx', '64');
+	badge.setAttribute('cy', '64');
+	badge.setAttribute('r', '26.1');
 	badge.setAttribute('fill', '#ffffff');
 	badge.setAttribute('stroke', '#000000');
 	badge.setAttribute('stroke-width', '2');
 	const number = document.createElementNS(ns, 'text');
-	number.setAttribute('x', '73');
-	number.setAttribute('y', '78');
+	number.setAttribute('x', '64');
+	number.setAttribute('y', '75');
 	number.setAttribute('fill', '#000000');
-	number.setAttribute('font-size', '17');
+	number.setAttribute('font-size', '30.6');
 	number.setAttribute('font-weight', '700');
 	number.setAttribute('text-anchor', 'middle');
 	number.textContent = String(index);
@@ -610,15 +610,14 @@ return view.extend({
 						const iso = text.match(/^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\\s+(.*)$/);
 						if (iso) { time = iso[1]; text = iso[2]; }
 					}
-					if (time === 'SYSLOG' || text.indexOf('logread: ') === 0) {
-						if (text.indexOf('logread: ') === 0)
-							text = text.slice(9);
-						const match = text.match(/^(?:[A-Za-z]{3} )?([A-Za-z]{3}) ([0-9]{1,2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) ([0-9]{4}) (.*)$/);
-						if (match) {
-							const months = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
-							time = match[4] + '-' + (months[match[1]] || '01') + '-' + match[2].padStart(2, '0') + ' ' + match[3];
-							text = match[5];
-						}
+					if (text.indexOf('logread: ') === 0)
+						text = text.slice(9);
+					const syslog = text.match(/^(?:[A-Za-z]{3}\\s+)?([A-Za-z]{3})\\s+([0-9]{1,2})\\s+([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\\s+([0-9]{4}))?\\s+(.*)$/);
+					if (syslog && (time === 'SYSLOG' || !time || split < 0 || text !== value)) {
+						const months = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
+						time = syslog[4] ? syslog[4] + '-' + (months[syslog[1]] || '01') + '-' + syslog[2].padStart(2, '0') + ' ' + syslog[3] :
+							syslog[1] + ' ' + syslog[2].padStart(2, '0') + ' ' + syslog[3];
+						text = syslog[5];
 					}
 					const key = time + '\t' + text;
 					if (eventSeen[key])
@@ -892,7 +891,11 @@ return view.extend({
 		const selectedNetworkId = this._selectedNetworkId; // Scope topology operations to the active network.
 		const selectedNetwork = networkList.find(function(item) { return item.network_id === selectedNetworkId; }) || {};
 		const memberList = deviceList.filter(function(device) { return device.network_id === selectedNetworkId; });
-		const peerList = allPeerList.filter(function(peer) { return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(selectedNetworkId) !== -1; }).map(function(peer) {
+		const peerList = allPeerList.filter(function(peer) {
+			const ids = Array.isArray(peer.network_ids) ? peer.network_ids : [];
+			const globalRole = /^(PLANET|LEAF|MOON)$/.test(String(peer.role || '').toUpperCase());
+			return ids.indexOf(selectedNetworkId) !== -1 || globalRole;
+		}).map(function(peer) {
 			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
 				return entry.indexOf('[' + selectedNetworkId + ']') !== -1;
 			});
@@ -1510,7 +1513,9 @@ return view.extend({
 		const data = this._topologyData || {};
 		const networkId = this._selectedNetworkId;
 		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
-			return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(this._selectedNetworkId) !== -1;
+			const ids = Array.isArray(peer.network_ids) ? peer.network_ids : [];
+			const globalRole = /^(PLANET|LEAF|MOON)$/.test(String(peer.role || '').toUpperCase());
+			return ids.indexOf(this._selectedNetworkId) !== -1 || globalRole;
 		}, this).map(function(peer) {
 			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
 				return entry.indexOf('[' + this._selectedNetworkId + ']') !== -1;
@@ -1604,7 +1609,9 @@ return view.extend({
 		const data = this._topologyData || {};
 		const networkId = this._selectedNetworkId;
 		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
-			return Array.isArray(peer.network_ids) && peer.network_ids.indexOf(this._selectedNetworkId) !== -1;
+			const ids = Array.isArray(peer.network_ids) ? peer.network_ids : [];
+			const globalRole = /^(PLANET|LEAF|MOON)$/.test(String(peer.role || '').toUpperCase());
+			return ids.indexOf(this._selectedNetworkId) !== -1 || globalRole;
 		}, this).map(function(peer) {
 			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
 				return entry.indexOf('[' + this._selectedNetworkId + ']') !== -1;
