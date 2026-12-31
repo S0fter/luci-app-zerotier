@@ -917,6 +917,32 @@ return view.extend({
 			});
 			return Object.assign({}, peer, { ip_address: addresses.join(',') });
 		});
+
+		const peerIdSet = Object.create(null);
+		const memberIdSet = Object.create(null);
+		const networkMemberCounts = Object.create(null);
+		const networkPeerCounts = Object.create(null);
+		peerList.forEach(function(peer) {
+			const id = String(peer.address || '').toLowerCase();
+			if (id)
+				peerIdSet[id] = true;
+		});
+		memberList.forEach(function(device) {
+			const id = String(device.id || '').toLowerCase();
+			if (id)
+				memberIdSet[id] = true;
+		});
+		deviceList.forEach(function(device) {
+			const id = device.network_id || '';
+			if (id)
+				networkMemberCounts[id] = (networkMemberCounts[id] || 0) + 1;
+		});
+		allPeerList.forEach(function(peer) {
+			const ids = Array.isArray(peer.network_ids) ? peer.network_ids : [];
+			ids.forEach(function(id) {
+				networkPeerCounts[id] = (networkPeerCounts[id] || 0) + 1;
+			});
+		});
 		const pingResults = this._pingResults || (this._pingResults = {});
 		const pingInFlight = this._pingInFlight || (this._pingInFlight = {});
 		const cardChecks = this._cardChecks || {};
@@ -1478,20 +1504,18 @@ return view.extend({
 
 
 		const offlineItems = memberList.filter(function(device) {
-			const id=String(device.id||'').toLowerCase();
-			return id!==nodeId.toLowerCase() && !peerList.some(p=>String(p.address||'').toLowerCase()===id);
+			const id = String(device.id || '').toLowerCase();
+			return id !== nodeId.toLowerCase() && !peerIdSet[id];
 		}).map(device=>({address:device.id,alias:device.name,ipv4:device.ipv4||'',ipv6:device.ipv6||'',icon_index:device.icon_index??0,offline:true}));
 		const networkCards = networkList.map(function(item,index) {
 			const card=makeCard(Object.assign({},item,{
-				member_count:deviceList.filter(d=>d.network_id===item.network_id).length,
-				peer_count:allPeerList.filter(p=>Array.isArray(p.network_ids)&&p.network_ids.indexOf(item.network_id)!==-1).length
+				member_count:networkMemberCounts[item.network_id] || 0,
+				peer_count:networkPeerCounts[item.network_id] || 0
 			}),'network',index);
 			card.networkId=item.network_id; card.selected=item.network_id===selectedNetworkId; return card;
 		});
 		const peerCards=peerList.filter(function(peer) {
-			return !isEnabled(self._membersOnly) || memberList.some(function(device) {
-				return String(device.id || '').toLowerCase() === String(peer.address || '').toLowerCase();
-			});
+			return !isEnabled(self._membersOnly) || !!memberIdSet[String(peer.address || '').toLowerCase()];
 		}).map((p,i)=>makeCard(p,'peer',i));
 		const offlineCards=offlineItems.map((p,i)=>makeCard(p,'member',i));
 		const localAddresses=String(selectedNetwork.ip_address||'').split(/[\s,]+/).map(a=>a.replace(/\/[0-9]+$/,'')).filter(Boolean);
