@@ -893,7 +893,7 @@ return view.extend({
 		const memberList = deviceList.filter(function(device) { return device.network_id === selectedNetworkId; });
 		const peerList = allPeerList.filter(function(peer) {
 			const ids = Array.isArray(peer.network_ids) ? peer.network_ids : [];
-			const globalRole = /^(PLANET|LEAF|MOON)$/.test(String(peer.role || '').toUpperCase());
+			const globalRole = /^(PLANET|MOON)$/.test(String(peer.role || '').toUpperCase());
 			return ids.indexOf(selectedNetworkId) !== -1 || globalRole;
 		}).map(function(peer) {
 			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
@@ -1301,13 +1301,17 @@ return view.extend({
 				}, card.iface));
 			}
 			if (isLocal) {
-				const onlineY = card.y + L.roleBadgeTop + L.roleBadgeHeight + 13;
+				const onlineBadgeWidth = 48 * TOPOLOGY_SCALE;
+				const onlineBadgeY = card.y + L.roleBadgeTop + L.roleBadgeHeight + 6;
 				group.appendChild(svgElement('rect', {
-					x: card.x + card.width - 48 - L.roleBadgeRight, y: onlineY - 10,
-					width: 48, height: 15, rx: 4, fill: L.networkBadgeColor
+					x: card.x + card.width - onlineBadgeWidth - L.roleBadgeRight,
+					y: onlineBadgeY,
+					width: onlineBadgeWidth, height: L.roleBadgeHeight, rx: 4,
+					fill: L.networkBadgeColor
 				}, null));
 				group.appendChild(svgElement('text', {
-					x: card.x + card.width - 24 - L.roleBadgeRight, y: onlineY + 1,
+					x: card.x + card.width - onlineBadgeWidth / 2 - L.roleBadgeRight,
+					y: onlineBadgeY + L.roleBadgeHeight - L.roleBadgeTextBaselineOffset,
 					'font-size': L.roleBadgeFont, 'font-weight': 700,
 					'fill': '#ffffff', 'text-anchor': 'middle'
 				}, 'ONLINE'));
@@ -1518,7 +1522,7 @@ return view.extend({
 		const networkId = this._selectedNetworkId;
 		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
 			const ids = Array.isArray(peer.network_ids) ? peer.network_ids : [];
-			const globalRole = /^(PLANET|LEAF|MOON)$/.test(String(peer.role || '').toUpperCase());
+			const globalRole = /^(PLANET|MOON)$/.test(String(peer.role || '').toUpperCase());
 			return ids.indexOf(this._selectedNetworkId) !== -1 || globalRole;
 		}, this).map(function(peer) {
 			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
@@ -1614,7 +1618,7 @@ return view.extend({
 		const networkId = this._selectedNetworkId;
 		const peers = (Array.isArray(data.peers) ? data.peers : []).filter(function(peer) {
 			const ids = Array.isArray(peer.network_ids) ? peer.network_ids : [];
-			const globalRole = /^(PLANET|LEAF|MOON)$/.test(String(peer.role || '').toUpperCase());
+			const globalRole = /^(PLANET|MOON)$/.test(String(peer.role || '').toUpperCase());
 			return ids.indexOf(this._selectedNetworkId) !== -1 || globalRole;
 		}, this).map(function(peer) {
 			const addresses = String(peer.ip_address || '').split(',').filter(function(entry) {
