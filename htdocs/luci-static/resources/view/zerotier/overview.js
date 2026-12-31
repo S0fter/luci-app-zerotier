@@ -1747,12 +1747,16 @@ return view.extend({
 		if (!container || container.offsetParent === null)
 			return Promise.resolve();
 
-		const peerPromise = Array.isArray(this._lastPeers) ?
-			Promise.resolve({ zerotier: { peers: this._lastPeers } }) :
-			callGetPeers().then(L.bind(function(res) {
-				this._lastPeers = res?.zerotier?.peers || [];
-				return res;
-			}, this));
+		const peerPromise = this._refreshPeersPromise ?
+			this._refreshPeersPromise.then(function() {
+				return { zerotier: { peers: this._lastPeers || [] } };
+			}.bind(this)) :
+			(Array.isArray(this._lastPeers) ?
+				Promise.resolve({ zerotier: { peers: this._lastPeers } }) :
+				callGetPeers().then(L.bind(function(res) {
+					this._lastPeers = res?.zerotier?.peers || [];
+					return res;
+				}, this)));
 
 		const versionPromise = this._ztVersion ?
 			Promise.resolve({ zerotier: { version: this._ztVersion } }) : callGetVersion();
