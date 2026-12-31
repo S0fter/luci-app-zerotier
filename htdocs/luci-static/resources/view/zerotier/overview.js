@@ -587,16 +587,27 @@ return view.extend({
 	},
 
 	refreshPeers() {
+		if (this._refreshPeersPromise)
+			return this._refreshPeersPromise;
+
 		const container = document.getElementById('zerotier-peers');
 		if (!container)
 			return Promise.resolve();
 
-		return callGetPeers().then(L.bind(function(res) {
+		const eventsContainer = document.getElementById('zerotier-events');
+		const loadEvents = !!(eventsContainer && eventsContainer.offsetParent !== null);
+
+		const request = callGetPeers().then(L.bind(function(res) {
 			this._peerErrLogged = false;
 			res = res || {};
 			const list = res.zerotier?.peers;
 			const data = Array.isArray(list) ? list : [];
 			this._lastPeers = data;
+			if (!loadEvents) {
+				if (container.offsetParent !== null)
+					container.replaceChildren(this.renderPeers(data));
+				return;
+			}
 			return callGetEvents().then(L.bind(function(eventRes) {
 				const eventList = eventRes?.zerotier?.events;
 				const eventSeen = {};
@@ -637,6 +648,11 @@ return view.extend({
 				console.debug('luci-app-zerotier getPeers:', err);
 			}
 		}, this));
+
+		this._refreshPeersPromise = request.finally(L.bind(function() {
+			this._refreshPeersPromise = null;
+		}, this));
+		return this._refreshPeersPromise;
 	},
 
 
@@ -1724,6 +1740,9 @@ return view.extend({
 	},
 
 	refreshTopology() {
+		if (this._refreshTopologyPromise)
+			return this._refreshTopologyPromise;
+
 		const container = document.getElementById('zerotier-topology');
 		if (!container || container.offsetParent === null)
 			return Promise.resolve();
@@ -1735,12 +1754,15 @@ return view.extend({
 				return res;
 			}, this));
 
-		return Promise.all([
+		const versionPromise = this._ztVersion ?
+			Promise.resolve({ zerotier: { version: this._ztVersion } }) : callGetVersion();
+
+		const request = Promise.all([
 			callGetNetworks(),
 			peerPromise,
 			this._ztStatus.getServiceStatus(),
 			callGetDevices(),
-			callGetVersion()
+			versionPromise
 		]).then(L.bind(function(results) {
 			this._topologyErrLogged = false;
 			const networks = results[0]?.zerotier?.networks;
@@ -1757,6 +1779,11 @@ return view.extend({
 			}
 			container.replaceChildren(E('p', {}, _('Unable to load topology data.')));
 		}, this));
+
+		this._refreshTopologyPromise = request.finally(L.bind(function() {
+			this._refreshTopologyPromise = null;
+		}, this));
+		return this._refreshTopologyPromise;
 	},
 
 	render(data) {
