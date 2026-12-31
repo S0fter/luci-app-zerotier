@@ -607,12 +607,12 @@ return view.extend({
 					let text = split >= 0 ? value.slice(split + 1) : value;
 					text = text.replace(/^\s+/, '');
 					if (split < 0) {
-						const iso = text.match(/^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\\s+(.*)$/);
+						const iso = text.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(.*)$/);
 						if (iso) { time = iso[1]; text = iso[2]; }
 					}
 					if (text.indexOf('logread: ') === 0)
 						text = text.slice(9);
-					const syslog = text.match(/^(?:[A-Za-z]{3}\\s+)?([A-Za-z]{3})\\s+([0-9]{1,2})\\s+([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\\s+([0-9]{4}))?\\s+(.*)$/);
+					const syslog = text.match(/^(?:[A-Za-z]{3}\s+)?([A-Za-z]{3})\s+([0-9]{1,2})\s+([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\s+([0-9]{4}))?\s+(.*)$/);
 					if (syslog && (time === 'SYSLOG' || !time || split < 0 || text !== value)) {
 						const months = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
 						time = syslog[4] ? syslog[4] + '-' + (months[syslog[1]] || '01') + '-' + syslog[2].padStart(2, '0') + ' ' + syslog[3] :
@@ -1468,7 +1468,11 @@ return view.extend({
 			}),'network',index);
 			card.networkId=item.network_id; card.selected=item.network_id===selectedNetworkId; return card;
 		});
-		const peerCards=peerList.filter(peer=>!isEnabled(self._membersOnly)||isEnabled(peer.member)).map((p,i)=>makeCard(p,'peer',i));
+		const peerCards=peerList.filter(function(peer) {
+			return !isEnabled(self._membersOnly) || memberList.some(function(device) {
+				return String(device.id || '').toLowerCase() === String(peer.address || '').toLowerCase();
+			});
+		}).map((p,i)=>makeCard(p,'peer',i));
 		const offlineCards=offlineItems.map((p,i)=>makeCard(p,'member',i));
 		const localAddresses=String(selectedNetwork.ip_address||'').split(/[\s,]+/).map(a=>a.replace(/\/[0-9]+$/,'')).filter(Boolean);
 		const localDevice=memberList.find(d=>String(d.id||'').toLowerCase()===nodeId.toLowerCase())||{};
