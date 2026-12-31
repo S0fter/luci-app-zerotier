@@ -288,7 +288,7 @@ function isEnabled(value) {
 	return value === true || value === 1 || value === '1' || value === 'true';
 }
 
-const TOPOLOGY_SCALE = 1.2;
+const TOPOLOGY_SCALE = 1.38;
 const TOPOLOGY_SCALE_KEYS = [
 	'peerCardRadius', 'squareCardRadius', 'peerTitleLeftOffset',
 	'deviceIconSize', 'deviceIconOffsetX', 'deviceIconOffsetY',
@@ -500,10 +500,6 @@ return view.extend({
 			E('h3', { style: 'text-align:center' }, _('Network Information')),
 			E('div', { class: 'cbi-map-descr', style: 'text-align:center;margin-bottom:0.8em' }, _('Joined networks reported by the ZeroTier service.')),
 			E('div', { style: 'overflow-x:auto;max-width:100%' }, E('table', { class: 'table', style: 'min-width:max-content' }, [
-				E('tr', { class: 'tr table-titles' }, [
-					E('th', { class: 'th left', style: 'position:sticky;left:0;z-index:2;background:var(--background-color-high,var(--background-color-medium))' }, 'Property'),
-					...data.map(function(network) { return E('th', { class: 'th center', style: 'min-width:15em' }, network.name || network.network_id || _('Network')); })
-				]),
 				...rows
 			]))
 		]);
@@ -609,6 +605,7 @@ return view.extend({
 					const split = value.indexOf('\t');
 					let time = split >= 0 ? value.slice(0, split) : '';
 					let text = split >= 0 ? value.slice(split + 1) : value;
+					text = text.replace(/^\s+/, '');
 					if (split < 0) {
 						const iso = text.match(/^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\\s+(.*)$/);
 						if (iso) { time = iso[1]; text = iso[2]; }
@@ -1468,7 +1465,7 @@ return view.extend({
 			}),'network',index);
 			card.networkId=item.network_id; card.selected=item.network_id===selectedNetworkId; return card;
 		});
-		const peerCards=peerList.filter(peer=>!isEnabled(self._membersOnly)||memberList.some(d=>String(d.id).toLowerCase()===String(peer.address).toLowerCase())).map((p,i)=>makeCard(p,'peer',i));
+		const peerCards=peerList.filter(peer=>!isEnabled(self._membersOnly)||isEnabled(peer.member)).map((p,i)=>makeCard(p,'peer',i));
 		const offlineCards=offlineItems.map((p,i)=>makeCard(p,'member',i));
 		const localAddresses=String(selectedNetwork.ip_address||'').split(/[\s,]+/).map(a=>a.replace(/\/[0-9]+$/,'')).filter(Boolean);
 		const localDevice=memberList.find(d=>String(d.id||'').toLowerCase()===nodeId.toLowerCase())||{};
