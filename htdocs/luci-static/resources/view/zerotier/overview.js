@@ -513,11 +513,11 @@ return view.extend({
 		const networkNames = {};
 		networkList.forEach(function(network) {
 			if (network.network_id)
-				networkNames[network.network_id] = network.name || network.network_id;
+				networkNames[String(network.network_id).toLowerCase()] = network.name || network.network_id;
 		});
 		function getPeerNetworks(peer) {
 			return (Array.isArray(peer.network_ids) ? peer.network_ids : []).map(function(id) {
-				return networkNames[id] || id;
+				return networkNames[String(id).toLowerCase()] || id;
 			}).join(', ');
 		}
 		const membersOnly = isEnabled(this._membersOnly);
