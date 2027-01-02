@@ -884,6 +884,7 @@ record_peer_events()
 		json_get_var _tunneled tunneled
 		IFS= read -r _alias <&3 || _alias=""
 		IFS= read -r _icon_index <&3 || _icon_index=""
+		: "$_icon_index"
 		case "$_tunneled" in
 			1|true) _link="RELAY" ;;
 			0|false) _link="DIRECT" ;;
@@ -1139,6 +1140,7 @@ EOF
 		json_cleanup
 		json_set_namespace ""
 		json_error "Invalid ZeroTier peer list"
+		rm -rf "$_tmp"
 		return 1
 	fi
 
