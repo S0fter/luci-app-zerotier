@@ -11,7 +11,7 @@ PKG_LICENSE:=GPL-3.0-only
 PKG_VERSION:=1.2.4
 UPSTREAM_PKG_RELEASE:=1
 S0FTER_RELEASE:=18
-S0FTER_PR_RELEASE:=46
+S0FTER_PR_RELEASE:=47
 PKG_RELEASE:=$(UPSTREAM_PKG_RELEASE).s0fter-r$(S0FTER_RELEASE)
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
 
@@ -25,7 +25,7 @@ define luci_zerotier_set_version
 		$(PKG_BUILD_DIR)/root/usr/libexec/rpcd/luci.zerotier
 	$(SED) 's|UI_BUILD_VERSION|$(PKG_VERSION)-$(PKG_RELEASE)|' \
 		$(PKG_BUILD_DIR)/htdocs/luci-static/resources/view/zerotier/overview.js
-	mv $(PKG_BUILD_DIR)/htdocs/luci-static/resources/view/zerotier/overview.js \
+	cp $(PKG_BUILD_DIR)/htdocs/luci-static/resources/view/zerotier/overview.js \
 		$(PKG_BUILD_DIR)/htdocs/luci-static/resources/view/zerotier/overview-r$(S0FTER_RELEASE)-$(S0FTER_PR_RELEASE).js
 	$(SED) 's|"path": "zerotier/overview"|"path": "zerotier/overview-r$(S0FTER_RELEASE)-$(S0FTER_PR_RELEASE)"|' \
 		$(PKG_BUILD_DIR)/root/usr/share/luci/menu.d/luci-app-zerotier.json
