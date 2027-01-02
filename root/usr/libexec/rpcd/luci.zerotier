@@ -868,8 +868,8 @@ record_peer_events()
 	local _state="$_dir/peer-state.tsv" _new="$_dir/peer-state.new"
 	local _lock="$_dir/events.lock" _logtmp="$_dir/logread.new"
 	local _logtrim="$_dir/events.trim"
-	local _dump="$1" _index=1 _address _tunneled _link _active
-	local _old _node _alias _line _last _path_index _year _zt_ifaces
+	local _dump="$1" _peer_values="$2" _index=1 _address _tunneled _link _active
+	local _old _node _alias _icon_index _line _last _path_index _year _zt_ifaces
 	mkdir -p "$_dir" || exit 0
 	mkdir "$_lock" 2>/dev/null || exit 0
 	trap 'rm -rf "$_lock"' EXIT HUP INT TERM
@@ -877,10 +877,13 @@ record_peer_events()
 	json_init
 	json_load "{\"peers\":$_dump}" || exit 0
 	json_select peers || exit 0
+	exec 3< "$_peer_values"
 	while json_is_a "$_index" object; do
 		json_select "$_index"
 		json_get_var _address address
 		json_get_var _tunneled tunneled
+		IFS= read -r _alias <&3 || _alias=""
+		IFS= read -r _icon_index <&3 || _icon_index=""
 		case "$_tunneled" in
 			1|true) _link="RELAY" ;;
 			0|false) _link="DIRECT" ;;
@@ -909,7 +912,6 @@ record_peer_events()
 			??????????) ;;
 			*) _index=$((_index + 1)); continue ;;
 		esac
-		_alias="$(peer_alias_get "$_address")"
 		if [ -n "$_alias" ]; then
 			_node="$_alias {$_address}"
 		else
@@ -937,6 +939,7 @@ EOF
 		fi
 		_index=$((_index + 1))
 	done
+	exec 3<&-
 	if [ -f "$_state" ]; then
 		while IFS="$(printf '\t')" read -r _node _old_link _old_active; do
 			if ! awk -F '\t' -v n="$_node" '$1 == n { found=1 } END { exit !found }' "$_new"; then
@@ -1094,15 +1097,30 @@ get_peers()
 		return 1
 	fi
 
-	local _dump
+	local _dump _tmp _node
 	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)"
 	if [ $? -ne 0 -o -z "$_dump" ]; then
 		json_error "Failed to get ZeroTier peer list"
 		return 1
 	fi
 
+	_tmp="$(mktemp -d /tmp/luci-zerotier-peers.XXXXXX 2>/dev/null)" || { json_error "Unable to create peer workspace"; return 1; }
+	: > "$_tmp/queries"
+	while IFS= read -r _node; do
+		_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+		case "$_node" in ??????????) ;; *) _node="__invalid__" ;; esac
+		case "$_node" in *[!0-9a-f]*) _node="__invalid__" ;; esac
+		{
+			printf 'get %s.%s.name\n' "$CONFIG" "$_node"
+			printf 'get %s.%s.icon_index\n' "$CONFIG" "$_node"
+		} >> "$_tmp/queries"
+	done <<EOF
+$(known_peers_ids "$_dump")
+EOF
+	uci -q batch < "$_tmp/queries" > "$_tmp/values" 2>/dev/null
+
 	collect_current_peers "$_dump"
-	record_peer_events "$_dump"
+	record_peer_events "$_dump" "$_tmp/values"
 
 	json_set_namespace "input"
 	json_init
@@ -1112,6 +1130,7 @@ get_peers()
 		json_cleanup
 		json_set_namespace ""
 		json_error "Invalid ZeroTier CLI response"
+		rm -rf "$_tmp"
 		return 1
 	fi
 
@@ -1128,6 +1147,7 @@ get_peers()
 	json_add_object "zerotier"
 	json_add_array "peers"
 	json_set_namespace "input"
+	exec 3< "$_tmp/values"
 	local _index=1 _ipath
 	local address version role tunneled latency link preferred active expired alias network_ids icon_index member _network _peer_node
 	local _path_address _path_active _path_expired _member_nodes
@@ -1185,14 +1205,14 @@ get_peers()
 		json_add_string "path" "$_path_address"
 		json_add_boolean "path_active" "$_path_active"
 		json_add_boolean "path_expired" "$_path_expired"
-		alias="$(peer_alias_get "$address")"
+		IFS= read -r alias <&3 || alias=""
+		IFS= read -r icon_index <&3 || icon_index=""
 		json_add_string "alias" "$alias"
 		network_ids="$(peer_network_ids "$address")"
 		json_add_array "network_ids"
 		for _network in $network_ids; do json_add_string "" "$_network"; done
 		json_close_array
 		 _peer_node="$(printf '%s' "$address" | tr 'A-F' 'a-f')"
-		icon_index="$(uci -q get "$CONFIG.$_peer_node.icon_index" 2>/dev/null)"
 		case "$icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) icon_index=0 ;; esac
 		json_add_int "icon_index" "$icon_index"
 		case " $_member_nodes " in *" $_peer_node "*) member=1 ;; *) member=0 ;; esac
@@ -1208,10 +1228,12 @@ get_peers()
 	json_cleanup
 
 	json_set_namespace "output"
+	exec 3<&-
 	json_close_array
 	json_close_object
 	json_dump
 	json_cleanup
+	rm -rf "$_tmp"
 }
 
 case "$1" in
