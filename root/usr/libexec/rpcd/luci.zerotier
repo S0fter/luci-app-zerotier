@@ -456,90 +456,53 @@ $_pairs
 EOF
 		set +f
 	fi
+	# Preserve last-known network mappings while the peer remains in listpeers.
+	# NUD may temporarily move a neighbor entry to FAILED; that must not make a
+	# still-reported ZeroTier peer disappear from the topology.
+	if [ -f "$_current" ] && [ -n "$_peer_ids" ]; then
+		while IFS="$(printf '\t')" read -r _network _node _ip _mac _state; do
+			case " $_peer_ids " in *" $_node "*) ;; *) continue ;; esac
+			printf '%s\n' "$_pairs" | awk -F '\t' -v n="$_network" '$1 == n { found = 1 } END { exit !found }' || continue
+			if ! awk -F '\t' -v n="$_network" -v d="$_node" '$1 == n && $2 == d { found = 1 } END { exit !found }' "$_tmp"; then
+				printf '%s\t%s\t%s\t%s\t%s\n' "$_network" "$_node" "$_ip" "$_mac" "$_state" >> "$_tmp"
+			fi
+		done < "$_current"
+	fi
 	sort -u "$_tmp" -o "$_tmp"
 	mv "$_tmp" "$_current"
 }
 
+peer_network_ids()
+{
+	local _node="$1" _file="/var/lib/luci-app-zerotier/current-peers.tsv"
+	[ -f "$_file" ] || return 0
+	awk -F '\t' -v node="$_node" 'tolower($2)==tolower(node) && !seen[$1]++ { printf "%s%s", sep, $1; sep=" " }' "$_file"
+}
+
 peer_alias_get()
 {
-	local _node="$1" _section _indexes _idx _id _alias _sections _fallback
-	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
-	_fallback="$(uci -q get "$CONFIG.global.peer_alias_$_node" 2>/dev/null)"
-	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
-	while IFS= read -r _section; do
-		[ -n "$_section" ] || continue
-		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
-		while IFS= read -r _idx; do
-			[ -n "$_idx" ] || continue
-			_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
-			[ "$_id" = "$_node" ] || continue
-			_alias="$(uci -q get "$CONFIG.$_section.device_${_idx}_name" 2>/dev/null)"
-			if [ -n "$_alias" ]; then
-				printf '%s\n' "$_alias"
-				return 0
-			fi
-		done <<EOF
-$_indexes
-EOF
-	done <<EOF
-$_sections
-EOF
-	[ -n "$_fallback" ] && printf '%s\n' "$_fallback"
+	local _node
+	_node="$(printf '%s' "$1" | tr 'A-F' 'a-f')"
+	uci -q get "$CONFIG.$_node.name" 2>/dev/null
 }
 
 peer_alias_set()
 {
-	local _node="$1" _alias="$2" _section _sections _indexes _idx _id _found=0 _size
-	case "$_node" in
-		??????????) ;;
-		*) json_error "Invalid peer address"; return 1 ;;
-	esac
-	case "$_node" in
-		*[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;;
-	esac
+	local _node="$1" _alias="$2" _size
+	case "$_node" in ??????????) ;; *) json_error "Invalid peer address"; return 1 ;; esac
+	case "$_node" in *[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;; esac
 	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
-	_alias="$(printf '%s' "$_alias" | tr '\015\012' '  ')"
+	_alias="$(printf '%s' "$_alias" | tr '\r\n' '  ')"
 	_size="$(printf '%s' "$_alias" | wc -c)"
-	[ "$_size" -le 128 ] || { json_error "Alias is too long (maximum 128 bytes)"; return 1; }
-	if printf '%s' "$_alias" | LC_ALL=C grep -q '[[:cntrl:]]'; then
-		json_error "Alias must not contain control characters"
-		return 1
-	fi
-	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
-	while IFS= read -r _section; do
-		[ -n "$_section" ] || continue
-		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
-		while IFS= read -r _idx; do
-			[ -n "$_idx" ] || continue
-			_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
-			[ "$_id" = "$_node" ] || continue
-			_found=1
-			if [ -n "$_alias" ]; then
-				uci -q set "$CONFIG.$_section.device_${_idx}_name=$_alias" || {
-					json_error "Unable to update member alias"
-					return 1
-				}
-			else
-				uci -q delete "$CONFIG.$_section.device_${_idx}_name"
-			fi
-		done <<EOF
-$_indexes
-EOF
-	done <<EOF
-$_sections
-EOF
-	if [ "$_found" = "1" ]; then
-		uci -q delete "$CONFIG.global.peer_alias_$_node" 2>/dev/null
+	[ "$_size" -le 128 ] || { json_error "Alias is too long"; return 1; }
+	if [ -n "$_alias" ]; then
+		uci -q set "$CONFIG.$_node=peer" || { json_error "Unable to create peer"; return 1; }
+		uci -q set "$CONFIG.$_node.name=$_alias" || { json_error "Unable to save peer alias"; return 1; }
 	else
-		if [ -n "$_alias" ]; then
-			uci -q set "$CONFIG.global.peer_alias_$_node=$_alias" || {
-				json_error "Unable to save peer alias"
-				return 1
-			}
-		else
-			uci -q delete "$CONFIG.global.peer_alias_$_node" 2>/dev/null
-		fi
+		uci -q delete "$CONFIG.$_node.name" 2>/dev/null
+		if [ -z "$(uci -q get "$CONFIG.$_node.icon_index" 2>/dev/null)" ]; then uci -q delete "$CONFIG.$_node" 2>/dev/null; fi
 	fi
+	update_peer_descriptions "$_node" "$_alias"
 	uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
 	json_init
 	json_add_object "zerotier"
@@ -554,161 +517,176 @@ device_network_section()
 	uci -q show "$CONFIG" | sed -n "s/^$CONFIG\\.\\([^.=]*\\)\\.id='$_network'$/\\1/p" | head -n 1
 }
 
+update_peer_descriptions()
+{
+	local _node="$1" _alias="$2" _sections _section _section_node _network _net_section _net_name _label _description
+	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
+	for _section in $_sections; do
+		case "$_section" in ????????????????_??????????) ;; *) continue ;; esac
+		_section_node="$(printf '%s' "$_section" | sed 's/.*_//' | tr 'A-F' 'a-f')"
+		[ "$_section_node" = "$_node" ] || continue
+		_network="$(printf '%s' "$_section" | sed 's/_.*//')"
+		_net_section="$(device_network_section "$_network")"
+		[ -n "$_net_section" ] || _net_section="$_network"
+		_net_name="$(uci -q get "$CONFIG.$_net_section.name" 2>/dev/null)"
+		[ -n "$_net_name" ] || _net_name="$_net_section"
+		if [ -n "$_alias" ]; then _label="$_alias"; else _label="$_node"; fi
+		_description="$(printf '%s_%s' "$_net_name" "$_label")"
+		uci -q set "$CONFIG.$_section.description=$_description"
+	done
+}
+
 get_devices()
 {
-	local _section _network _n _idx _name _id _ipv4 _ipv6 _icon_index _sections _indexes
-	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
+	local _section _network _node _name _ipv4 _ipv6 _icon_index _description _sections
+	local _field _path _dump _tmp _value
+	_tmp="$(mktemp -d /tmp/luci-zerotier-devices.XXXXXX 2>/dev/null)" || { json_error "Unable to create device workspace"; return 1; }
+
+	_dump="$(uci -q show "$CONFIG" 2>/dev/null)"
+	_sections="$(printf '%s\n' "$_dump" | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
+	: > "$_tmp/sections"
+	: > "$_tmp/queries"
+	: > "$_tmp/map"
+
+	for _section in $_sections; do
+		case "$_section" in ????????????????_??????????) ;; *) continue ;; esac
+		_network="${_section%%_*}"
+		_node="${_section#*_}"
+		_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
+		case "$_node" in *[!0-9a-f]*) continue ;; esac
+		printf '%s\t%s\t%s\n' "$_section" "$_network" "$_node" >> "$_tmp/sections"
+
+		for _field in name icon_index; do
+			_path="$CONFIG.$_node.$_field"
+			if printf '%s\n' "$_dump" | grep -F -q "$_path="; then
+				printf 'get %s\n' "$_path" >> "$_tmp/queries"
+				printf '%s\t%s\n' "$_section" "$_field" >> "$_tmp/map"
+			fi
+		done
+		for _field in ipv4 ipv6 description; do
+			_path="$CONFIG.$_section.$_field"
+			if printf '%s\n' "$_dump" | grep -F -q "$_path="; then
+				printf 'get %s\n' "$_path" >> "$_tmp/queries"
+				printf '%s\t%s\n' "$_section" "$_field" >> "$_tmp/map"
+			fi
+		done
+	done
+
+	uci -q batch < "$_tmp/queries" > "$_tmp/values" 2>/dev/null
+	exec 3< "$_tmp/map"
+	exec 4< "$_tmp/values"
+	while IFS="$(printf '\t')" read -r _section _field <&3; do
+		_value=""
+		IFS= read -r _value <&4 || _value=""
+		printf '%s' "$_value" > "$_tmp/$_section.$_field"
+	done
+	exec 3<&-
+	exec 4<&-
+
 	json_init
 	json_add_object "zerotier"
 	json_add_array "devices"
-	while IFS= read -r _section; do
-		[ -n "$_section" ] || continue
-		_network="$(uci -q get "$CONFIG.$_section.id" 2>/dev/null)"
-		case "$_network" in
-			????????????????) ;;
-			*) continue ;;
-		esac
-		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
-		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
-		while IFS= read -r _idx; do
-			[ -n "$_idx" ] || continue
-			_name="$(uci -q get "$CONFIG.$_section.device_${_idx}_name" 2>/dev/null)"
-			_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null)"
-			_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
-			_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null)"
-			_icon_index="$(uci -q get "$CONFIG.$_section.device_${_idx}_icon_index" 2>/dev/null)"
-			case "$_icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) _icon_index=0 ;; esac
-			[ -n "$_id" ] || continue
-			json_add_object ""
-			json_add_string "network_id" "$_network"
-			json_add_string "index" "$_idx"
-			json_add_string "name" "$_name"
-			json_add_string "id" "$_id"
-			json_add_string "ipv4" "$_ipv4"
-			json_add_string "ipv6" "$_ipv6"
-			json_add_int "icon_index" "$_icon_index"
-			json_close_object
-		done <<EOF
-$_indexes
-EOF
-	done <<EOF
-$_sections
-EOF
+	while IFS="$(printf '\t')" read -r _section _network _node; do
+		_name="$(cat "$_tmp/$_section.name" 2>/dev/null)"
+		_icon_index="$(cat "$_tmp/$_section.icon_index" 2>/dev/null)"
+		_ipv4="$(cat "$_tmp/$_section.ipv4" 2>/dev/null)"
+		_ipv6="$(cat "$_tmp/$_section.ipv6" 2>/dev/null)"
+		_description="$(cat "$_tmp/$_section.description" 2>/dev/null)"
+		case "$_icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) _icon_index=0 ;; esac
+		json_add_object ""
+		json_add_string "network_id" "$_network"
+		json_add_string "id" "$_node"
+		json_add_string "name" "$_name"
+		json_add_string "ipv4" "$_ipv4"
+		json_add_string "ipv6" "$_ipv6"
+		json_add_string "description" "$_description"
+		json_add_int "icon_index" "$_icon_index"
+		json_close_object
+	done < "$_tmp/sections"
 	json_close_array
 	json_close_object
 	json_dump
 	json_cleanup
+	rm -rf "$_tmp"
 }
 
 set_device()
 {
-	local _network="$1" _index="$2" _name="$3" _id="$4" _ipv4="$5" _ipv6="$6" _icon_index="$7"
-	local _section _other _n _idx _value _field _indexes
+	local _network="$1" _id="$2" _name="$3" _ipv4="$4" _ipv6="$5" _icon_index="$6"
+	local _section _net_section _net_name _description _field _value _sections _other _other_id _other_value
 	[ -n "$_icon_index" ] || _icon_index=0
 	case "$_icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) json_error "Invalid device icon index"; return 1 ;; esac
-	case "$_network" in
-		????????????????) ;;
-		*) json_error "Invalid network ID"; return 1 ;;
-	esac
+	case "$_network" in ????????????????) ;; *) json_error "Invalid network ID"; return 1 ;; esac
 	case "$_network" in *[!0-9a-fA-F]*) json_error "Invalid network ID"; return 1 ;; esac
-	case "$_index" in
-		[0-9][0-9][0-9]) ;;
-		*) json_error "Device index must be three digits"; return 1 ;;
-	esac
-	[ "$_index" != "000" ] || { json_error "Invalid device index"; return 1; }
-	if [ -n "$_id" ]; then
-		case "$_id" in
-			??????????) ;;
-			*) json_error "Device ID must contain 10 hexadecimal characters"; return 1 ;;
-		esac
-		case "$_id" in *[!0-9a-fA-F]*) json_error "Invalid device ID"; return 1 ;; esac
+	case "$_id" in ??????????) ;; *) json_error "Device ID must contain 10 hexadecimal characters"; return 1 ;; esac
+	case "$_id" in *[!0-9a-fA-F]*) json_error "Invalid device ID"; return 1 ;; esac
+	_network="$(printf '%s' "$_network" | tr 'A-F' 'a-f')"
 	_id="$(printf '%s' "$_id" | tr 'A-F' 'a-f')"
 	_ipv6="$(printf '%s' "$_ipv6" | tr 'A-F' 'a-f')"
-	else
-		[ -z "$_name$_ipv4$_ipv6" ] || { json_error "Device ID is required"; return 1; }
-	fi
 	for _field in "$_name" "$_ipv4" "$_ipv6"; do
-		[ "$(printf '%s' "$_field" | wc -c)" -le 64 ] || { json_error "Device field is too long"; return 1; }
-		if printf '%s' "$_field" | LC_ALL=C grep -q '[[:cntrl:]]'; then
-			json_error "Device fields must not contain control characters"
-			return 1
-		fi
+		[ "$(printf '%s' "$_field" | wc -c)" -le 128 ] || { json_error "Device field is too long"; return 1; }
+		if printf '%s' "$_field" | LC_ALL=C grep -q '[[:cntrl:]]'; then json_error "Device fields must not contain control characters"; return 1; fi
 	done
 	case "$_ipv4" in *[!0-9.]*) [ -z "$_ipv4" ] || { json_error "Invalid IPv4 address"; return 1; } ;; esac
-	if [ -n "$_ipv4" ] && ! printf '%s\n' "$_ipv4" | awk -F. '
-		NF != 4 { exit 1 }
-		{
-			for (i = 1; i <= 4; i++)
-				if ($i !~ /^[0-9]+$/ || length($i) > 3 || $i > 255)
-					exit 1
-		}
-	'; then
-		json_error "Invalid IPv4 address"
-		return 1
-	fi
+	if [ -n "$_ipv4" ] && ! printf '%s\n' "$_ipv4" | awk -F. 'NF != 4 { exit 1 } { for (i=1;i<=4;i++) if ($i !~ /^[0-9]+$/ || length($i)>3 || $i>255) exit 1 }'; then json_error "Invalid IPv4 address"; return 1; fi
 	case "$_ipv6" in *[!0-9a-fA-F:]*) [ -z "$_ipv6" ] || { json_error "Invalid IPv6 address"; return 1; } ;; esac
-	_section="$(device_network_section "$_network")"
-	if [ -z "$_section" ]; then
-		local _existing
-		_existing="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=.*/\\1/p")"
-		_n=1
-		while [ "$_n" -le 999 ]; do
-			_idx="$(printf '%03d' "$_n")"
-			case " $_existing " in *" $_idx "*) _n=$((_n+1)); continue ;; esac
-			_section="$_idx"
-			uci -q set "$CONFIG.$_section=network" || { json_error "Unable to create network device section"; return 1; }
-			uci -q set "$CONFIG.$_section.id=$_network" || { json_error "Unable to set network ID"; return 1; }
-			break
-
-		done
-	fi
-	[ -n "$_section" ] || { json_error "No free UCI network section"; return 1; }
-	if [ -z "$_id" ]; then
-		for _field in name id ipv4 ipv6 icon_index; do
-			uci -q delete "$CONFIG.$_section.device_${_index}_$_field"
-		done
-		uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
-		json_init
-		json_add_object "zerotier"
-		json_add_boolean "result" 1
-		json_dump
-		json_cleanup
-		return 0
-	fi
-		_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
-	while IFS= read -r _idx; do
-		[ -n "$_idx" ] || continue
-		[ "$_idx" = "$_index" ] && continue
-		for _field in id ipv4 ipv6; do
-			case "$_field" in
-				id) _value="$_id" ;;
-				ipv4) _value="$_ipv4" ;;
-				ipv6) _value="$_ipv6" ;;
-			esac
+	_net_section="$(device_network_section "$_network")"
+	[ -n "$_net_section" ] || { json_error "Network is not configured in UCI"; return 1; }
+	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
+	for _other in $_sections; do
+		case "$_other" in "$_network"_*) ;; *) continue ;; esac
+		_other_id="$(printf '%s' "$_other" | sed 's/.*_//')"
+		[ "$_other_id" = "$_id" ] && continue
+		for _field in ipv4 ipv6; do
+			case "$_field" in ipv4) _value="$_ipv4" ;; ipv6) _value="$_ipv6" ;; esac
 			[ -n "$_value" ] || continue
-			_other="$(uci -q get "$CONFIG.$_section.device_${_idx}_$_field" 2>/dev/null)"
-			if [ "$_other" = "$_value" ]; then
-				json_error "Duplicate device $_field in this network"
-				return 1
-			fi
+			_other_value="$(uci -q get "$CONFIG.$_other.$_field" 2>/dev/null)"
+			[ "$_other_value" != "$_value" ] || { json_error "Duplicate device $_field in this network"; return 1; }
 		done
-	done <<EOF
-$_indexes
-EOF
-	for _field in name id ipv4 ipv6 icon_index; do
-		case "$_field" in
-			name) _value="$_name" ;;
-			id) _value="$_id" ;;
-			ipv4) _value="$_ipv4" ;;
-			ipv6) _value="$_ipv6" ;;
-			icon_index) _value="$_icon_index" ;;
-		esac
-		uci -q set "$CONFIG.$_section.device_${_index}_$_field=$_value" || {
-			json_error "Unable to save device field"
-			return 1
-		}
 	done
+	if [ -n "$_name" ] || [ "$_icon_index" != "0" ]; then
+		uci -q set "$CONFIG.$_id=peer" || { json_error "Unable to create peer"; return 1; }
+		if [ -n "$_name" ]; then uci -q set "$CONFIG.$_id.name=$_name" || { json_error "Unable to save peer name"; return 1; }
+		else uci -q delete "$CONFIG.$_id.name" 2>/dev/null; fi
+		uci -q set "$CONFIG.$_id.icon_index=$_icon_index" || { json_error "Unable to save peer icon"; return 1; }
+	else
+		uci -q delete "$CONFIG.$_id.name" 2>/dev/null
+		uci -q delete "$CONFIG.$_id.icon_index" 2>/dev/null
+		uci -q delete "$CONFIG.$_id" 2>/dev/null
+	fi
+	_net_name="$(uci -q get "$CONFIG.$_net_section.name" 2>/dev/null)"
+	[ -n "$_net_name" ] || _net_name="$_net_section"
+	_description="$_net_name"
+	[ -n "$_name" ] && _description="$_description"_"$_name" || _description="$_description"_"$_id"
+	_section="$_network"_"$_id"
+	uci -q set "$CONFIG.$_section=network_peer" || { json_error "Unable to create network peer"; return 1; }
+	uci -q set "$CONFIG.$_section.description=$_description" || { json_error "Unable to save network peer description"; return 1; }
+	for _field in ipv4 ipv6; do
+		case "$_field" in ipv4) _value="$_ipv4" ;; ipv6) _value="$_ipv6" ;; esac
+		if [ -n "$_value" ]; then uci -q set "$CONFIG.$_section.$_field=$_value" || { json_error "Unable to save network peer address"; return 1; }
+		else uci -q delete "$CONFIG.$_section.$_field" 2>/dev/null; fi
+	done
+	update_peer_descriptions "$_id" "$_name"
 	uci -q commit "$CONFIG" || { json_error "Unable to commit ZeroTier configuration"; return 1; }
+	json_init
+	json_add_object "zerotier"
+	json_add_boolean "result" 1
+	json_dump
+	json_cleanup
+}
+
+remove_network_peer()
+{
+	local _network="$1" _node="$2" _section
+	case "$_network" in ????????????????) ;; *) json_error "Invalid network ID"; return 1 ;; esac
+	case "$_network" in *[!0-9a-fA-F]*) json_error "Invalid network ID"; return 1 ;; esac
+	case "$_node" in ??????????) ;; *) json_error "Invalid peer address"; return 1 ;; esac
+	case "$_node" in *[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;; esac
+	_section="$(printf '%s' "$_network" | tr 'A-F' 'a-f')_$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	uci -q delete "$CONFIG.$_section" 2>/dev/null
+	uci -q commit "$CONFIG" || { json_error "Unable to remove network peer"; return 1; }
 	json_init
 	json_add_object "zerotier"
 	json_add_boolean "result" 1
@@ -736,444 +714,179 @@ neighbor_cache_addresses()
 
 peer_ip_is_known()
 {
-	local _node="$1" _ip="$2" _known=0 _file _ip_lc _node_lc _sections _section _indexes _idx _id _member_ipv4 _member_ipv6
-	_file="/var/lib/luci-app-zerotier/current-peers.tsv"
-	_node_lc="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
-	_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
-	if [ -f "$_file" ] && awk -F '\t' -v node="$_node_lc" -v ip="$_ip_lc" 'tolower($2) == node && tolower($3) == ip { found = 1 } END { exit !found }' "$_file"; then
-		_known=1
-	fi
-	if [ "$_known" != "1" ]; then
-		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
-		while IFS= read -r _section; do
-			[ -n "$_section" ] || continue
-			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
-			while IFS= read -r _idx; do
-				[ -n "$_idx" ] || continue
-				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
-				[ "$_id" = "$_node_lc" ] || continue
-				_member_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
-				_member_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
-				if [ "$_ip_lc" = "$_member_ipv4" ] || [ "$_ip_lc" = "$_member_ipv6" ]; then
-					_known=1
-					break
-				fi
-			done <<EOF
-$_indexes
+	local _network="$1" _node="$2" _ip="$3" _file="/var/lib/luci-app-zerotier/current-peers.tsv" _section _ipv4 _ipv6
+	_network="$(printf '%s' "$_network" | tr 'A-F' 'a-f')"
+	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	_ip="$(printf '%s' "$_ip" | tr 'A-F' 'a-f' | sed 's|/.*$||')"
+	if [ -f "$_file" ] && awk -F '\t' -v n="$_network" -v d="$_node" -v i="$_ip" 'tolower($1)==n && tolower($2)==d && tolower($3)==i { found=1 } END { exit !found }' "$_file"; then return 0; fi
+	_section="${_network}_${_node}"
+	_ipv4="$(uci -q get "$CONFIG.$_section.ipv4" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
+	_ipv6="$(uci -q get "$CONFIG.$_section.ipv6" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
+	[ -n "$_ipv4" ] && [ "$_ip" = "$_ipv4" ] && return 0
+	[ -n "$_ipv6" ] && [ "$_ip" = "$_ipv6" ] && return 0
+	return 1
+}
+
+network_iface_by_id()
+{
+	local _network="$1" _pairs _id _device
+	_pairs="$(known_peers_network_pairs)"
+	while IFS="$(printf '\t')" read -r _id _device; do
+		[ "$(printf '%s' "$_id" | tr 'A-F' 'a-f')" = "$(printf '%s' "$_network" | tr 'A-F' 'a-f')" ] || continue
+		[ -n "$_device" ] && [ -d "/sys/class/net/$_device" ] || return 1
+		printf '%s\n' "$_device"
+		return 0
+	done <<EOF
+$_pairs
 EOF
-			[ "$_known" = "1" ] && break
-		done <<EOF
-$_sections
-EOF
-	fi
-	[ "$_known" = "1" ]
+	return 1
 }
 
 peer_probe_info()
 {
-	local _node="$1" _ip="$2" _file="/var/lib/luci-app-zerotier/current-peers.tsv"
-	local _network="" _mac="" _device="" _pairs _section _sections _indexes _idx _id _ipv4 _ipv6
-	local _n1 _n2 _n3 _n4 _n5 _z2 _z3 _z4 _z5 _z6 _m2 _m3 _m4 _m5 _m6 _ip_lc _node_lc
-	_node_lc="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
-	_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
-
-	if [ -f "$_file" ]; then
-		IFS="$(printf '\t')" read -r _network _id _ipv4 _mac _device <<EOF
-$(awk -F '\t' -v node="$_node_lc" -v ip="$_ip_lc" 'tolower($2) == node && tolower($3) == ip { print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5; exit }' "$_file")
-EOF
-	fi
-
-	if [ -z "$_network" ]; then
-		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
-		while IFS= read -r _section; do
-			[ -n "$_section" ] || continue
-			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
-			while IFS= read -r _idx; do
-				[ -n "$_idx" ] || continue
-				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
-				[ "$_id" = "$_node_lc" ] || continue
-				_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
-				_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f' | sed 's|/.*$||')"
-				if [ "$_ip_lc" = "$_ipv4" ] || [ "$_ip_lc" = "$_ipv6" ]; then
-					_network="$(uci -q get "$CONFIG.$_section.id" 2>/dev/null)"
-					break
-				fi
-			done <<EOF
-$_indexes
-EOF
-			[ -n "$_network" ] && break
-		done <<EOF
-$_sections
-EOF
-	fi
-
-	case "$_network" in
-		????????????????) ;;
-		*) return 1 ;;
-	esac
-	case "$_network" in *[!0-9a-fA-F]*) return 1 ;; esac
-
-	_pairs="$(known_peers_network_pairs)"
-	while IFS="$(printf '\t')" read -r _id _device; do
-		[ "$(printf '%s' "$_id" | tr 'A-F' 'a-f')" = "$(printf '%s' "$_network" | tr 'A-F' 'a-f')" ] && break
-		_device=""
-	done <<EOF
-$_pairs
-EOF
-	[ -n "$_device" ] && [ -d "/sys/class/net/$_device" ] || return 1
-
-	if [ -z "$_mac" ]; then
-		_node="$_node_lc"
-		_n1="$(printf '%s' "$_node" | cut -c1-2)"
-		_n2="$(printf '%s' "$_node" | cut -c3-4)"
-		_n3="$(printf '%s' "$_node" | cut -c5-6)"
-		_n4="$(printf '%s' "$_node" | cut -c7-8)"
-		_n5="$(printf '%s' "$_node" | cut -c9-10)"
-		_z2="$(printf '%s' "$_network" | cut -c13-14)"
-		_z3="$(printf '%s' "$_network" | cut -c11-12)"
-		_z4="$(printf '%s' "$_network" | cut -c9-10)"
-		_z5="$(printf '%s' "$_network" | cut -c7-8)"
-		_z6="$(printf '%s' "$_network" | cut -c5-6)"
-		_m2="$(printf '%02x' "$((0x$_n1 ^ 0x$_z2))")"
-		_m3="$(printf '%02x' "$((0x$_n2 ^ 0x$_z3))")"
-		_m4="$(printf '%02x' "$((0x$_n3 ^ 0x$_z4))")"
-		_m5="$(printf '%02x' "$((0x$_n4 ^ 0x$_z5))")"
-		_m6="$(printf '%02x' "$((0x$_n5 ^ 0x$_z6))")"
-		_mac="02:$_m2:$_m3:$_m4:$_m5:$_m6"
-	fi
-
+	local _network="$1" _node="$2" _ip="$3" _device _mac _n1 _n2 _n3 _n4 _n5 _z2 _z3 _z4 _z5 _z6
+	_network="$(printf '%s' "$_network" | tr 'A-F' 'a-f')"
+	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	peer_ip_is_known "$_network" "$_node" "$_ip" || return 1
+	_device="$(network_iface_by_id "$_network")" || return 1
+	_n1="$(printf '%s' "$_node" | cut -c1-2)"; _n2="$(printf '%s' "$_node" | cut -c3-4)"
+	_n3="$(printf '%s' "$_node" | cut -c5-6)"; _n4="$(printf '%s' "$_node" | cut -c7-8)"
+	_n5="$(printf '%s' "$_node" | cut -c9-10)"
+	_z2="$(printf '%s' "$_network" | cut -c13-14)"; _z3="$(printf '%s' "$_network" | cut -c11-12)"
+	_z4="$(printf '%s' "$_network" | cut -c9-10)"; _z5="$(printf '%s' "$_network" | cut -c7-8)"
+	_z6="$(printf '%s' "$_network" | cut -c5-6)"
+	_mac="02:$(printf '%02x' "$((0x$_n1 ^ 0x$_z2))"):$(printf '%02x' "$((0x$_n2 ^ 0x$_z3))"):$(printf '%02x' "$((0x$_n3 ^ 0x$_z4))"):$(printf '%02x' "$((0x$_n4 ^ 0x$_z5))"):$(printf '%02x' "$((0x$_n5 ^ 0x$_z6))")"
 	printf '%s\t%s\t%s\n' "$_network" "$_device" "$_mac"
 }
-
 probe_neighbors()
 {
 	local _targets="$1" _tmp="/tmp/luci-zerotier-nud.$$" _count=0
-	local _node _ip _info _network _device _mac _ipv6 _accepted _entry _state
+	local _network _node _ip _info _device _mac _ipv6 _accepted _entry _state
 	[ -n "$_targets" ] || { json_error "No neighbor targets supplied"; return 1; }
 	mkdir -p "$_tmp" || { json_error "Unable to create NUD workspace"; return 1; }
 	: > "$_tmp/results"
-
-	while IFS="$(printf '\t')" read -r _node _ip; do
-		[ -n "$_node$_ip" ] || continue
-		_count=$((_count + 1))
-		[ "$_count" -le 16 ] || { rm -rf "$_tmp"; json_error "Maximum 16 NUD targets"; return 1; }
-		case "$_node" in
-			??????????) ;;
-			*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;;
-		esac
+	while IFS="$(printf '\t')" read -r _network _node _ip; do
+		[ -n "$_network$_node$_ip" ] || continue
+		_count=$((_count + 1)); [ "$_count" -le 16 ] || { rm -rf "$_tmp"; json_error "Maximum 16 NUD targets"; return 1; }
+		case "$_network" in ????????????????) ;; *) rm -rf "$_tmp"; json_error "Invalid network ID"; return 1 ;; esac
+		case "$_network" in *[!0-9a-fA-F]*) rm -rf "$_tmp"; json_error "Invalid network ID"; return 1 ;; esac
+		case "$_node" in ??????????) ;; *) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;; esac
 		case "$_node" in *[!0-9a-fA-F]*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;; esac
-		case "$_ip" in
-			*[!0-9A-Fa-f:.]*) rm -rf "$_tmp"; json_error "Invalid IP address"; return 1 ;;
-			*:* ) [ "${#_ip}" -le 45 ] || { rm -rf "$_tmp"; json_error "Invalid IPv6 address"; return 1; }; _ipv6=1 ;;
-			*) printf '%s\n' "$_ip" | awk -F. 'NF != 4 { exit 1 } { for (i=1;i<=4;i++) if ($i !~ /^[0-9]+$/ || $i+0 > 255) exit 1 }' || { rm -rf "$_tmp"; json_error "Invalid IPv4 address"; return 1; }; _ipv6=0 ;;
-		esac
-		peer_ip_is_known "$_node" "$_ip" || { rm -rf "$_tmp"; json_error "Peer address is not known"; return 1; }
-		_info="$(peer_probe_info "$_node" "$_ip")" || { rm -rf "$_tmp"; json_error "Unable to resolve ZeroTier network interface and MAC"; return 1; }
+		case "$_ip" in *[!0-9A-Fa-f:.]*) rm -rf "$_tmp"; json_error "Invalid IP address"; return 1 ;; *:*) _ipv6=1 ;; *) _ipv6=0 ;; esac
+		_info="$(peer_probe_info "$_network" "$_node" "$_ip")" || { rm -rf "$_tmp"; json_error "Peer address or network interface is unavailable"; return 1; }
 		IFS="$(printf '\t')" read -r _network _device _mac <<EOF
 $_info
 EOF
-		printf '%s\t%s\t%s\t%s\t%s\n' "$_node" "$_ip" "$_device" "$_mac" "$_ipv6" >> "$_tmp/results"
+		printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_network" "$_node" "$_ip" "$_device" "$_mac" "$_ipv6" >> "$_tmp/results"
 	done <<EOF
 $_targets
 EOF
-
 	[ "$_count" -gt 0 ] || { rm -rf "$_tmp"; json_error "No valid NUD targets supplied"; return 1; }
-
-	while IFS="$(printf '\t')" read -r _node _ip _device _mac _ipv6; do
-		if [ "$_ipv6" = "1" ]; then
-			if ip -6 neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null; then
-				_accepted=1
-			else
-				_accepted=0
-			fi
-		else
-			if ip neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null; then
-				_accepted=1
-			else
-				_accepted=0
-			fi
-		fi
-		printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_node" "$_ip" "$_device" "$_mac" "$_ipv6" "$_accepted" >> "$_tmp/accepted"
+	while IFS="$(printf '\t')" read -r _network _node _ip _device _mac _ipv6; do
+		if [ "$_ipv6" = 1 ]; then ip -6 neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null
+		else ip neigh replace "$_ip" lladdr "$_mac" nud probe dev "$_device" 2>/dev/null; fi
+		_accepted=$?; [ "$_accepted" -eq 0 ] && _accepted=1 || _accepted=0
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$_network" "$_node" "$_ip" "$_device" "$_ipv6" "$_accepted" "$_mac" >> "$_tmp/accepted"
 	done < "$_tmp/results"
-
 	sleep 2
-	json_init
-	json_add_object "zerotier"
-	json_add_array "results"
-	while IFS="$(printf '\t')" read -r _node _ip _device _mac _ipv6 _accepted; do
-		if [ "$_ipv6" = "1" ]; then
-			_entry="$(ip -6 neigh show to "$_ip" dev "$_device" 2>/dev/null)"
-		else
-			_entry="$(ip neigh show to "$_ip" dev "$_device" 2>/dev/null)"
-		fi
-		_state="$(printf '%s\n' "$_entry" | awk '{ for (i=1;i<=NF;i++) if ($i ~ /^(REACHABLE|STALE|DELAY|PROBE|INCOMPLETE|FAILED|PERMANENT|NOARP)$/) state=$i } END { print state }')"
-		[ "$_accepted" = "1" ] || _state="ERROR"
-		json_add_object ""
-		json_add_string "node" "$_node"
-		json_add_string "ip" "$_ip"
-		json_add_string "device" "$_device"
-		json_add_string "mac" "$_mac"
-		json_add_string "state" "${_state:-UNKNOWN}"
-		json_add_boolean "accepted" "$_accepted"
-		json_close_object
+	json_init; json_add_object "zerotier"; json_add_array "results"
+	while IFS="$(printf '\t')" read -r _network _node _ip _device _ipv6 _accepted _mac; do
+		if [ "$_ipv6" = 1 ]; then _entry="$(ip -6 neigh show to "$_ip" dev "$_device" 2>/dev/null)"
+		else _entry="$(ip neigh show to "$_ip" dev "$_device" 2>/dev/null)"; fi
+		_state="$(printf '%s\n' "$_entry" | awk '{for(i=1;i<=NF;i++)if($i~/^(REACHABLE|STALE|DELAY|PROBE|INCOMPLETE|FAILED|PERMANENT|NOARP)$/)s=$i}END{print s}')"
+		[ "$_accepted" = 1 ] || _state=ERROR
+		json_add_object ""; json_add_string "network" "$_network"; json_add_string "node" "$_node"
+		json_add_string "ip" "$_ip"; json_add_string "device" "$_device"; json_add_string "mac" "$_mac"
+		json_add_string "state" "${_state:-UNKNOWN}"; json_add_boolean "accepted" "$_accepted"; json_close_object
 	done < "$_tmp/accepted"
-	json_close_array
-	json_close_object
-	json_dump
-	json_cleanup
-	rm -rf "$_tmp"
+	json_close_array; json_close_object; json_dump; json_cleanup; rm -rf "$_tmp"
 }
-
 ping_peers()
 {
 	local _targets="$1" _tmp="/tmp/luci-zerotier-ping.$$" _count=0 _running=0
-	local _node _ip _ipv6 _pid _pids _output _received _avg _i _file
+	local _network _node _ip _ipv6 _device _pid _pids _output _received _avg _i _file
 	[ -n "$_targets" ] || { json_error "No ping targets supplied"; return 1; }
 	mkdir -p "$_tmp" || { json_error "Unable to create ping workspace"; return 1; }
 	: > "$_tmp/targets"
-	while IFS="$(printf '\t')" read -r _node _ip; do
-		[ -n "$_node$_ip" ] || continue
-		_count=$((_count + 1))
-		[ "$_count" -le 16 ] || { rm -rf "$_tmp"; json_error "Maximum 16 ping targets"; return 1; }
-		case "$_node" in
-			??????????) ;;
-			*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;;
-		esac
+	while IFS="$(printf '\t')" read -r _network _node _ip; do
+		[ -n "$_network$_node$_ip" ] || continue
+		_count=$((_count + 1)); [ "$_count" -le 16 ] || { rm -rf "$_tmp"; json_error "Maximum 16 ping targets"; return 1; }
+		case "$_network" in ????????????????) ;; *) rm -rf "$_tmp"; json_error "Invalid network ID"; return 1 ;; esac
+		case "$_network" in *[!0-9a-fA-F]*) rm -rf "$_tmp"; json_error "Invalid network ID"; return 1 ;; esac
+		case "$_node" in ??????????) ;; *) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;; esac
 		case "$_node" in *[!0-9a-fA-F]*) rm -rf "$_tmp"; json_error "Invalid peer address"; return 1 ;; esac
-		case "$_ip" in
-			*[!0-9A-Fa-f:.]*) rm -rf "$_tmp"; json_error "Invalid IP address"; return 1 ;;
-			*:* ) [ "${#_ip}" -le 45 ] || { rm -rf "$_tmp"; json_error "Invalid IPv6 address"; return 1; }; _ipv6=1 ;;
-			*)
-				printf '%s\n' "$_ip" | awk -F. '
-					NF != 4 { valid = 0; exit }
-					{
-						valid = 1
-						for (i = 1; i <= 4; i++)
-							if ($i == "" || $i !~ /^[0-9]+$/ || $i + 0 > 255)
-								valid = 0
-					}
-					END { exit !valid }
-				' || { rm -rf "$_tmp"; json_error "Invalid IPv4 address"; return 1; }
-				_ipv6=0
-				;;
-		esac
-		peer_ip_is_known "$_node" "$_ip" || {
-			rm -rf "$_tmp"
-			json_error "Peer address is not in the current neighbor cache or configured members"
-			return 1
-		}
-		printf '%s\t%s\t%s\n' "$_node" "$_ip" "$_ipv6" >> "$_tmp/targets"
+		case "$_ip" in *[!0-9A-Fa-f:.]*) rm -rf "$_tmp"; json_error "Invalid IP address"; return 1 ;; *:*) _ipv6=1 ;; *) _ipv6=0 ;; esac
+		peer_ip_is_known "$_network" "$_node" "$_ip" || { rm -rf "$_tmp"; json_error "Peer address is not known in selected network"; return 1; }
+		_device="$(network_iface_by_id "$_network")" || { rm -rf "$_tmp"; json_error "ZeroTier interface is unavailable"; return 1; }
+		printf '%s\t%s\t%s\t%s\t%s\n' "$_network" "$_node" "$_ip" "$_ipv6" "$_device" >> "$_tmp/targets"
 	done <<EOF
 $_targets
 EOF
 	[ "$_count" -gt 0 ] || { rm -rf "$_tmp"; json_error "No valid ping targets supplied"; return 1; }
-
-	_i=0
-	_pids=""
-	while IFS="$(printf '\t')" read -r _node _ip _ipv6; do
-		_i=$((_i + 1))
-		_file="$_tmp/$_i"
+	_i=0; _pids=""
+	while IFS="$(printf '\t')" read -r _network _node _ip _ipv6 _device; do
+		_i=$((_i + 1)); _file="$_tmp/$_i"
 		(
-			if [ "$_ipv6" = "1" ]; then
-				if command -v ping6 >/dev/null 2>&1; then
-					_output="$(ping6 -c 4 -W 1 "$_ip" 2>&1)"
-				else
-					_output="$(ping -6 -c 4 -W 1 "$_ip" 2>&1)"
-				fi
-			else
-				_output="$(ping -c 4 -W 1 "$_ip" 2>&1)"
-			fi
-			_received="$(printf '%s\n' "$_output" | awk '
-				/packets transmitted/ {
-					for (i = 1; i <= NF; i++) {
-						if ($i ~ /^transmitted,?$/) {
-							n = $(i + 1)
-							gsub(/[^0-9]/, "", n)
-							print n
-							exit
-						}
-					}
-				}
-			')"
-			_avg="$(printf '%s\n' "$_output" | awk '
-				/^(rtt|round-trip) / {
-					sub(/^.* = /, "")
-					split($0, a, "/")
-					gsub(/[^0-9.]/, "", a[2])
-					if (a[2] != "")
-						print a[2]
-					exit
-				}
-			')"
+			if [ "$_ipv6" = 1 ]; then
+				if command -v ping6 >/dev/null 2>&1; then _output="$(ping6 -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"
+				else _output="$(ping -6 -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"; fi
+			else _output="$(ping -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"; fi
+			_received="$(printf '%s\n' "$_output" | awk '/packets transmitted/{for(i=1;i<=NF;i++)if($i~/^transmitted,?$/){n=$(i+1);gsub(/[^0-9]/,"",n);print n;exit}}')"
+			_avg="$(printf '%s\n' "$_output" | awk '/^(rtt|round-trip) /{sub(/^.* = /,"");split($0,a,"/");gsub(/[^0-9.]/,"",a[2]);if(a[2]!="")print a[2];exit}')"
 			case "$_received" in ""|*[!0-9]*) _received=0 ;; esac
 			case "$_avg" in *[!0-9.]*|'') _avg="" ;; esac
 			printf '%s\t%s\n' "$_received" "$_avg" > "$_file"
 		) &
-		_pids="${_pids:+$_pids }$!"
-		_running=$((_running + 1))
-		if [ "$_running" -ge 4 ]; then
-			for _pid in $_pids; do wait "$_pid"; done
-			_pids=""
-			_running=0
-		fi
+		_pids="${_pids:+$_pids }$!"; _running=$((_running + 1))
+		if [ "$_running" -ge 4 ]; then for _pid in $_pids; do wait "$_pid"; done; _pids=""; _running=0; fi
 	done < "$_tmp/targets"
 	for _pid in $_pids; do wait "$_pid"; done
-
-	json_init
-	json_add_object "zerotier"
-	json_add_array "results"
-	_i=0
-	while IFS="$(printf '\t')" read -r _node _ip _ipv6; do
-		_i=$((_i + 1))
-		_received=0
-		_avg=""
-		_file="$_tmp/$_i"
-		if [ -f "$_file" ]; then
-			IFS="$(printf '\t')" read -r _received _avg < "$_file"
-		fi
+	json_init; json_add_object "zerotier"; json_add_array "results"; _i=0
+	while IFS="$(printf '\t')" read -r _network _node _ip _ipv6 _device; do
+		_i=$((_i + 1)); _received=0; _avg=""; _file="$_tmp/$_i"
+		[ -f "$_file" ] && IFS="$(printf '\t')" read -r _received _avg < "$_file"
 		case "$_received" in ""|*[!0-9]*) _received=0 ;; esac
-		json_add_object ""
-		json_add_string "node" "$_node"
-		json_add_string "ip" "$_ip"
-		json_add_int "received" "$_received"
+		json_add_object ""; json_add_string "network" "$_network"; json_add_string "node" "$_node"
+		json_add_string "ip" "$_ip"; json_add_string "device" "$_device"; json_add_int "received" "$_received"
 		[ -n "$_avg" ] && json_add_string "avg_ms" "$_avg"
 		[ "$_received" -eq 4 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
 		json_close_object
 	done < "$_tmp/targets"
-	json_close_array
-	json_close_object
-	json_dump
-	json_cleanup
-	rm -rf "$_tmp"
+	json_close_array; json_close_object; json_dump; json_cleanup; rm -rf "$_tmp"
 }
-
 ping_peer()
 {
-	local _node="$1" _ip="$2" _known=0 _output _received _avg _file _ipv6=0
-	local _ip_lc _sections _section _indexes _idx _id _member_ipv4 _member_ipv6
-	case "$_node" in
-		??????????) ;;
-		*) json_error "Invalid peer address"; return 1 ;;
-	esac
-	case "$_node" in
-		*[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;;
-	esac
-	case "$_ip" in
-		*[!0-9A-Fa-f:.]*)
-			json_error "Invalid IP address"
-			return 1
-			;;
-	esac
-	case "$_ip" in
-		*:* )
-			[ "${#_ip}" -le 45 ] || { json_error "Invalid IPv6 address"; return 1; }
-			_ipv6=1
-			;;
-		*)
-			printf '%s\n' "$_ip" | awk -F. '
-				NF != 4 { valid = 0; exit }
-				{
-					valid = 1
-					for (i = 1; i <= 4; i++)
-						if ($i == "" || $i !~ /^[0-9]+$/ || $i + 0 > 255)
-							valid = 0
-				}
-				END { exit !valid }
-			' || { json_error "Invalid IPv4 address"; return 1; }
-			_ipv6=0
-			;;
-	esac
-
-	_file="/var/lib/luci-app-zerotier/current-peers.tsv"
-	if [ -f "$_file" ] && awk -F '\t' -v node="$_node" -v ip="$_ip" '$2 == node && $3 == ip { found = 1 } END { exit !found }' "$_file"; then
-		_known=1
-	fi
-	if [ "$_known" != "1" ]; then
-		_ip_lc="$(printf '%s' "$_ip" | tr 'A-F' 'a-f')"
-		_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network$/\\1/p")"
-		while IFS= read -r _section; do
-			[ -n "$_section" ] || continue
-			_indexes="$(uci -q show "$CONFIG.$_section" 2>/dev/null | sed -n 's/.*\.device_\([0-9][0-9][0-9]\)_id=.*/\1/p' | sort -u)"
-			while IFS= read -r _idx; do
-				[ -n "$_idx" ] || continue
-				_id="$(uci -q get "$CONFIG.$_section.device_${_idx}_id" 2>/dev/null | tr 'A-F' 'a-f')"
-				[ "$_id" = "$_node" ] || continue
-				_member_ipv4="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv4" 2>/dev/null)"
-				_member_ipv6="$(uci -q get "$CONFIG.$_section.device_${_idx}_ipv6" 2>/dev/null | tr 'A-F' 'a-f')"
-				if [ "$_ip_lc" = "$_member_ipv4" ] || [ "$_ip_lc" = "$_member_ipv6" ]; then
-					_known=1
-					break
-				fi
-			done <<EOF
-$_indexes
-EOF
-			[ "$_known" = "1" ] && break
-		done <<EOF
-$_sections
-EOF
-	fi
-	[ "$_known" = "1" ] || { json_error "Peer address is not in the current neighbor cache or configured members"; return 1; }
-
+	local _network="$1" _node="$2" _ip="$3" _device _output _received _avg _ipv6=0
+	case "$_network" in ????????????????) ;; *) json_error "Invalid network ID"; return 1 ;; esac
+	case "$_network" in *[!0-9a-fA-F]*) json_error "Invalid network ID"; return 1 ;; esac
+	case "$_node" in ??????????) ;; *) json_error "Invalid peer address"; return 1 ;; esac
+	case "$_node" in *[!0-9a-fA-F]*) json_error "Invalid peer address"; return 1 ;; esac
+	case "$_ip" in *[!0-9A-Fa-f:.]*) json_error "Invalid IP address"; return 1 ;; esac
+	case "$_ip" in *:*) [ "${#_ip}" -le 45 ] || { json_error "Invalid IPv6 address"; return 1; }; _ipv6=1 ;; esac
+	peer_ip_is_known "$_network" "$_node" "$_ip" || { json_error "Peer address is not known in selected network"; return 1; }
+	_device="$(network_iface_by_id "$_network")" || { json_error "ZeroTier interface for selected network is unavailable"; return 1; }
 	if [ "$_ipv6" = "1" ]; then
-		if command -v ping6 >/dev/null 2>&1; then
-			_output="$(ping6 -c 4 -W 1 "$_ip" 2>&1)"
-		else
-			_output="$(ping -6 -c 4 -W 1 "$_ip" 2>&1)"
-		fi
-	else
-		_output="$(ping -c 4 -W 1 "$_ip" 2>&1)"
-	fi
-	_received="$(printf '%s\n' "$_output" | awk '
-		/packets transmitted/ {
-			for (i = 1; i <= NF; i++) {
-				if ($i ~ /^transmitted,?$/) {
-					n = $(i + 1)
-					gsub(/[^0-9]/, "", n)
-					print n
-					exit
-				}
-			}
-		}
-	')"
-	_avg="$(printf '%s\n' "$_output" | awk '
-		/^(rtt|round-trip) / {
-			sub(/^.* = /, "")
-			split($0, a, "/")
-			gsub(/[^0-9.]/, "", a[2])
-			if (a[2] != "")
-				print a[2]
-			exit
-		}
-	')"
-	case "$_received" in
-		""|*[!0-9]*) _received=0 ;;
-	esac
-
-	json_init
-	json_add_object "zerotier"
-	json_add_int "received" "$_received"
-	case "$_avg" in
-		''|*[!0-9.]*) ;;
-		*) json_add_string "avg_ms" "$_avg" ;;
-	esac
+		if command -v ping6 >/dev/null 2>&1; then _output="$(ping6 -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"
+		else _output="$(ping -6 -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"; fi
+	else _output="$(ping -I "$_device" -c 4 -W 1 "$_ip" 2>&1)"; fi
+	_received="$(printf '%s\n' "$_output" | awk '/packets transmitted/{for(i=1;i<=NF;i++)if($i~/^transmitted,?$/){n=$(i+1);gsub(/[^0-9]/,"",n);print n;exit}}')"
+	_avg="$(printf '%s\n' "$_output" | awk '/^(rtt|round-trip) /{sub(/^.* = /,"");split($0,a,"/");gsub(/[^0-9.]/,"",a[2]);if(a[2]!="")print a[2];exit}')"
+	case "$_received" in ""|*[!0-9]*) _received=0 ;; esac
+	json_init; json_add_object "zerotier"; json_add_int "received" "$_received"
+	[ -n "$_avg" ] && json_add_string "avg_ms" "$_avg"
 	[ "$_received" -eq 4 ] && json_add_boolean "success" 1 || json_add_boolean "success" 0
-	json_close_object
-	json_dump
-	json_cleanup
+	json_close_object; json_dump; json_cleanup
 }
-
-
-
 record_peer_events()
 (
 	. /usr/share/libubox/jshn.sh
-	local _dir="/tmp/luci-app-zerotier"
+	local _dir="/tmp/lib/luci-app-zerotier"
 	local _log="$_dir/events.log"
 	local _state="$_dir/peer-state.tsv" _new="$_dir/peer-state.new"
 	local _lock="$_dir/events.lock" _logtmp="$_dir/logread.new"
 	local _logtrim="$_dir/events.trim"
-	local _dump="$1" _index=1 _address _tunneled _link _active
-	local _old _node _alias _line _last _path_index _year _zt_ifaces
+	local _dump="$1" _peer_values="$2" _index=1 _address _tunneled _link _active
+	local _old _node _alias _icon_index _line _last _path_index _year _zt_ifaces
 	mkdir -p "$_dir" || exit 0
 	mkdir "$_lock" 2>/dev/null || exit 0
 	trap 'rm -rf "$_lock"' EXIT HUP INT TERM
@@ -1181,10 +894,14 @@ record_peer_events()
 	json_init
 	json_load "{\"peers\":$_dump}" || exit 0
 	json_select peers || exit 0
+	exec 3< "$_peer_values"
 	while json_is_a "$_index" object; do
 		json_select "$_index"
 		json_get_var _address address
 		json_get_var _tunneled tunneled
+		IFS= read -r _alias <&3 || _alias=""
+		IFS= read -r _icon_index <&3 || _icon_index=""
+		: "$_icon_index"
 		case "$_tunneled" in
 			1|true) _link="RELAY" ;;
 			0|false) _link="DIRECT" ;;
@@ -1213,7 +930,6 @@ record_peer_events()
 			??????????) ;;
 			*) _index=$((_index + 1)); continue ;;
 		esac
-		_alias="$(peer_alias_get "$_address")"
 		if [ -n "$_alias" ]; then
 			_node="$_alias {$_address}"
 		else
@@ -1241,6 +957,7 @@ EOF
 		fi
 		_index=$((_index + 1))
 	done
+	exec 3<&-
 	if [ -f "$_state" ]; then
 		while IFS="$(printf '\t')" read -r _node _old_link _old_active; do
 			if ! awk -F '\t' -v n="$_node" '$1 == n { found=1 } END { exit !found }' "$_new"; then
@@ -1254,9 +971,9 @@ EOF
 
 	_last="$(cat "$_dir/logread.last" 2>/dev/null)"
 	_year="$(date '+%Y')"
-	_zt_ifaces="$(known_peers_network_pairs | awk -F '\\t' 'NF > 1 && $2 ~ /^[A-Za-z0-9_.-]+$/ && !seen[$2]++ { printf "%s%s", sep, $2; sep = "\\n" }')"
+	_zt_ifaces="$(known_peers_network_pairs | awk -F '\t' 'NF > 1 && $2 ~ /^[A-Za-z0-9_.-]+$/ && !seen[$2]++ { printf "%s%s", sep, $2; sep = "\n" }')"
 	logread 2>/dev/null | awk -v ifaces="$_zt_ifaces" '
-		BEGIN { count = split(ifaces, iface, "\\n") }
+		BEGIN { count = split(ifaces, iface, "\n") }
 		{
 			line = tolower($0)
 			if (line ~ /zerotier/) {
@@ -1334,7 +1051,7 @@ EOF
 
 clear_events()
 {
-	local _dir="/tmp/luci-app-zerotier"
+	local _dir="/tmp/lib/luci-app-zerotier"
 	mkdir -p "$_dir" || { json_error "Unable to access event log"; return 1; }
 	: > "$_dir/events.log" || { json_error "Unable to clear event log"; return 1; }
 	json_init
@@ -1351,10 +1068,10 @@ get_events()
 	json_init
 	json_add_object "zerotier"
 	json_add_array "events"
-	if [ -f /tmp/luci-app-zerotier/events.log ]; then
+	if [ -f /tmp/lib/luci-app-zerotier/events.log ]; then
 		while IFS= read -r _line; do
 			json_add_string "" "$_line"
-		done < /tmp/luci-app-zerotier/events.log
+		done < /tmp/lib/luci-app-zerotier/events.log
 	fi
 	json_close_array
 	json_close_object
@@ -1362,6 +1079,34 @@ get_events()
 	json_cleanup
 }
 
+get_ui_state()
+{
+	local _enabled=0
+	[ "$(cat /tmp/lib/luci-app-zerotier/members-only 2>/dev/null)" = "1" ] && _enabled=1
+	json_init; json_add_object "zerotier"; json_add_boolean "members_only" "$_enabled"; json_close_object; json_dump; json_cleanup
+}
+
+set_members_only()
+{
+	local _enabled="$1"
+	case "$_enabled" in 1|true) _enabled=1 ;; *) _enabled=0 ;; esac
+	mkdir -p /tmp/lib/luci-app-zerotier || { json_error "Unable to access temporary state"; return 1; }
+	printf '%s\n' "$_enabled" > /tmp/lib/luci-app-zerotier/members-only || { json_error "Unable to save temporary state"; return 1; }
+	json_init; json_add_object "zerotier"; json_add_boolean "result" 1; json_close_object; json_dump; json_cleanup
+}
+
+peer_is_member()
+{
+	local _node="$1" _sections _section _section_node
+	_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
+	for _section in $_sections; do
+		case "$_section" in ????????????????_??????????) ;; *) continue ;; esac
+		_section_node="$(printf '%s' "$_section" | sed 's/.*_//' | tr 'A-F' 'a-f')"
+		[ "$_section_node" = "$_node" ] && return 0
+	done
+	return 1
+}
 get_peers()
 {
 	if ! is_executable "$ZEROTIER_CLI"; then
@@ -1370,15 +1115,53 @@ get_peers()
 		return 1
 	fi
 
-	local _dump
+	local _dump _tmp _node _field _path _uci_dump _value
 	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)"
 	if [ $? -ne 0 -o -z "$_dump" ]; then
 		json_error "Failed to get ZeroTier peer list"
 		return 1
 	fi
 
+	_tmp="$(mktemp -d /tmp/luci-zerotier-peers.XXXXXX 2>/dev/null)" || { json_error "Unable to create peer workspace"; return 1; }
+	_uci_dump="$(uci -q show "$CONFIG" 2>/dev/null)"
+	: > "$_tmp/nodes"
+	: > "$_tmp/queries"
+	: > "$_tmp/map"
+	while IFS= read -r _node; do
+		_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
+		case "$_node" in ??????????) ;; *) _node="__invalid__" ;; esac
+		case "$_node" in *[!0-9a-f]*) _node="__invalid__" ;; esac
+		printf '%s\n' "$_node" >> "$_tmp/nodes"
+		[ "$_node" != "__invalid__" ] || continue
+		for _field in name icon_index; do
+			_path="$CONFIG.$_node.$_field"
+			if printf '%s\n' "$_uci_dump" | grep -F -q "$_path="; then
+				printf 'get %s\n' "$_path" >> "$_tmp/queries"
+				printf '%s\t%s\n' "$_node" "$_field" >> "$_tmp/map"
+			fi
+		done
+	done <<EOF
+$(known_peers_ids "$_dump")
+EOF
+	uci -q batch < "$_tmp/queries" > "$_tmp/values" 2>/dev/null
+	exec 3< "$_tmp/map"
+	exec 4< "$_tmp/values"
+	while IFS="$(printf '\t')" read -r _node _field <&3; do
+		_value=""
+		IFS= read -r _value <&4 || _value=""
+		printf '%s' "$_value" > "$_tmp/$_node.$_field"
+	done
+	exec 3<&-
+	exec 4<&-
+	: > "$_tmp/peer-values"
+	while IFS= read -r _node; do
+		printf '%s\n%s\n' \
+			"$(cat "$_tmp/$_node.name" 2>/dev/null)" \
+			"$(cat "$_tmp/$_node.icon_index" 2>/dev/null)" >> "$_tmp/peer-values"
+	done < "$_tmp/nodes"
+
 	collect_current_peers "$_dump"
-	record_peer_events "$_dump"
+	record_peer_events "$_dump" "$_tmp/peer-values"
 
 	json_set_namespace "input"
 	json_init
@@ -1388,6 +1171,7 @@ get_peers()
 		json_cleanup
 		json_set_namespace ""
 		json_error "Invalid ZeroTier CLI response"
+		rm -rf "$_tmp"
 		return 1
 	fi
 
@@ -1396,6 +1180,7 @@ get_peers()
 		json_cleanup
 		json_set_namespace ""
 		json_error "Invalid ZeroTier peer list"
+		rm -rf "$_tmp"
 		return 1
 	fi
 
@@ -1404,9 +1189,20 @@ get_peers()
 	json_add_object "zerotier"
 	json_add_array "peers"
 	json_set_namespace "input"
+	exec 3< "$_tmp/peer-values"
 	local _index=1 _ipath
-	local address version role tunneled latency link preferred active expired alias
-	local _path_address _path_active _path_expired
+	local address version role tunneled latency link preferred active expired alias network_ids icon_index member _network _peer_node
+	local _path_address _path_active _path_expired _member_nodes
+	_member_nodes="$(uci -q show "$CONFIG" 2>/dev/null | awk -F '[.=]' '
+		$1 == "zerotier" && $3 == "network_peer" {
+			section = $2
+			if (length(section) == 27 && substr(section, 17, 1) == "_") {
+				node = tolower(substr(section, 18))
+				if (length(node) == 10 && node !~ /[^0-9a-f]/ && !seen[node]++)
+					printf "%s ", node
+			}
+		}
+	')"
 	while json_is_a "$_index" object; do
 		json_select "$_index"
 		json_get_vars address version role tunneled latency
@@ -1451,8 +1247,18 @@ get_peers()
 		json_add_string "path" "$_path_address"
 		json_add_boolean "path_active" "$_path_active"
 		json_add_boolean "path_expired" "$_path_expired"
-		alias="$(peer_alias_get "$address")"
+		IFS= read -r alias <&3 || alias=""
+		IFS= read -r icon_index <&3 || icon_index=""
 		json_add_string "alias" "$alias"
+		network_ids="$(peer_network_ids "$address")"
+		json_add_array "network_ids"
+		for _network in $network_ids; do json_add_string "" "$_network"; done
+		json_close_array
+		 _peer_node="$(printf '%s' "$address" | tr 'A-F' 'a-f')"
+		case "$icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) icon_index=0 ;; esac
+		json_add_int "icon_index" "$icon_index"
+		case " $_member_nodes " in *" $_peer_node "*) member=1 ;; *) member=0 ;; esac
+		json_add_boolean "member" "$member"
 		local _known_address
 		_known_address="$(neighbor_cache_addresses "$address")"
 		json_add_string "ip_address" "$_known_address"
@@ -1464,10 +1270,12 @@ get_peers()
 	json_cleanup
 
 	json_set_namespace "output"
+	exec 3<&-
 	json_close_array
 	json_close_object
 	json_dump
 	json_cleanup
+	rm -rf "$_tmp"
 }
 
 case "$1" in
@@ -1502,9 +1310,15 @@ case "$1" in
 		json_add_object "getDevices"
 		json_close_object
 
+		json_add_object "getUiState"
+		json_close_object
+
+		json_add_object "setMembersOnly"
+		json_add_string "enabled" "enabled"
+		json_close_object
+
 		json_add_object "setDevice"
 		json_add_string "network" "network"
-		json_add_string "index" "index"
 		json_add_string "name" "name"
 		json_add_string "id" "id"
 		json_add_string "ipv4" "ipv4"
@@ -1512,7 +1326,14 @@ case "$1" in
 		json_add_string "icon_index" "icon_index"
 		json_close_object
 
+		json_add_object "removeNetworkPeer"
+		json_add_string "network" "network"
+		json_add_string "node" "node"
+		json_close_object
+
+
 		json_add_object "pingPeer"
+		json_add_string "network" "network"
 		json_add_string "node" "node"
 		json_add_string "ip" "ip"
 		json_close_object
@@ -1567,29 +1388,46 @@ case "$1" in
 			getDevices)
 				get_devices
 				;;
+			getUiState)
+				get_ui_state
+				;;
+			setMembersOnly)
+				read -r input
+				json_load "$input"
+				enabled=''
+				json_get_var enabled enabled
+				json_cleanup
+				set_members_only "$enabled"
+				;;
 			setDevice)
 				read -r input
 				json_load "$input"
 				network=''
-				index=''
 				name=''
 				id=''
 				ipv4=''
 				ipv6=''
 				icon_index=''
-				json_get_vars network index name id ipv4 ipv6 icon_index
+				json_get_vars network id name ipv4 ipv6 icon_index
 				json_cleanup
-				set_device "$network" "$index" "$name" "$id" "$ipv4" "$ipv6" "$icon_index"
+				set_device "$network" "$id" "$name" "$ipv4" "$ipv6" "$icon_index"
+				;;
+			removeNetworkPeer)
+				read -r input
+				json_load "$input"
+				json_get_vars network node
+				json_cleanup
+				remove_network_peer "$network" "$node"
 				;;
 			pingPeer)
 				read -r input
 				json_load "$input"
+				network=''
 				node=''
 				ip=''
-				json_get_var node node
-				json_get_var ip ip
+				json_get_vars network node ip
 				json_cleanup
-				ping_peer "$node" "$ip"
+				ping_peer "$network" "$node" "$ip"
 				;;
 			pingPeers)
 				read -r input

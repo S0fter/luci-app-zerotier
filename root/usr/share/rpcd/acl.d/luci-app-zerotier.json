@@ -11,9 +11,8 @@
 					"getPeers",
 					"getEvents",
 					"getDevices",
-					"setDevice",
+					"getUiState",
 					"pingPeer",
-					"setPeerAlias",
 					"pingPeers",
 					"probeNeighbors"
 				]
@@ -28,7 +27,9 @@
 					"clearEvents",
 					"setInitAction",
 					"setPeerAlias",
-					"setDevice"
+					"setDevice",
+					"removeNetworkPeer",
+					"setMembersOnly"
 				]
 			},
 			"uci": [
