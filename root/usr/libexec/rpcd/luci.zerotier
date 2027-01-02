@@ -1115,7 +1115,7 @@ get_peers()
 		return 1
 	fi
 
-	local _dump _tmp _node
+	local _dump _tmp _node _field _path _uci_dump _value
 	_dump="$("$ZEROTIER_CLI" -j listpeers 2>/dev/null)"
 	if [ $? -ne 0 -o -z "$_dump" ]; then
 		json_error "Failed to get ZeroTier peer list"
@@ -1123,22 +1123,44 @@ get_peers()
 	fi
 
 	_tmp="$(mktemp -d /tmp/luci-zerotier-peers.XXXXXX 2>/dev/null)" || { json_error "Unable to create peer workspace"; return 1; }
+	_uci_dump="$(uci -q show "$CONFIG" 2>/dev/null)"
+	: > "$_tmp/nodes"
 	: > "$_tmp/queries"
+	: > "$_tmp/map"
 	while IFS= read -r _node; do
 		_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
-		case "$_node" in ??????????) ;; *) _node="__invalid__" ;; esac
-		case "$_node" in *[!0-9a-f]*) _node="__invalid__" ;; esac
-		{
-			printf 'get %s.%s.name\n' "$CONFIG" "$_node"
-			printf 'get %s.%s.icon_index\n' "$CONFIG" "$_node"
-		} >> "$_tmp/queries"
+		case "$_node" in ??????????) ;; *) continue ;; esac
+		case "$_node" in *[!0-9a-f]*) continue ;; esac
+		printf '%s\n' "$_node" >> "$_tmp/nodes"
+		for _field in name icon_index; do
+			_path="$CONFIG.$_node.$_field"
+			if printf '%s\n' "$_uci_dump" | grep -F -q "$_path="; then
+				printf 'get %s\n' "$_path" >> "$_tmp/queries"
+				printf '%s\t%s\n' "$_node" "$_field" >> "$_tmp/map"
+			fi
+		done
 	done <<EOF
 $(known_peers_ids "$_dump")
 EOF
 	uci -q batch < "$_tmp/queries" > "$_tmp/values" 2>/dev/null
+	exec 3< "$_tmp/map"
+	exec 4< "$_tmp/values"
+	while IFS="$(printf '\t')" read -r _node _field <&3; do
+		_value=""
+		IFS= read -r _value <&4 || _value=""
+		printf '%s' "$_value" > "$_tmp/$_node.$_field"
+	done
+	exec 3<&-
+	exec 4<&-
+	: > "$_tmp/peer-values"
+	while IFS= read -r _node; do
+		printf '%s\n%s\n' \
+			"$(cat "$_tmp/$_node.name" 2>/dev/null)" \
+			"$(cat "$_tmp/$_node.icon_index" 2>/dev/null)" >> "$_tmp/peer-values"
+	done < "$_tmp/nodes"
 
 	collect_current_peers "$_dump"
-	record_peer_events "$_dump" "$_tmp/values"
+	record_peer_events "$_dump" "$_tmp/peer-values"
 
 	json_set_namespace "input"
 	json_init
@@ -1166,7 +1188,7 @@ EOF
 	json_add_object "zerotier"
 	json_add_array "peers"
 	json_set_namespace "input"
-	exec 3< "$_tmp/values"
+	exec 3< "$_tmp/peer-values"
 	local _index=1 _ipath
 	local address version role tunneled latency link preferred active expired alias network_ids icon_index member _network _peer_node
 	local _path_address _path_active _path_expired _member_nodes
