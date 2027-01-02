@@ -636,32 +636,7 @@ return view.extend({
 			}
 			return callGetEvents().then(L.bind(function(eventRes) {
 				const eventList = eventRes?.zerotier?.events;
-				const eventSeen = {};
-				this._peerEvents = (Array.isArray(eventList) ? eventList : []).slice().reverse().map(function(line) {
-					const value = String(line || '');
-					const split = value.indexOf('\t');
-					let time = split >= 0 ? value.slice(0, split) : '';
-					let text = split >= 0 ? value.slice(split + 1) : value;
-					text = text.replace(/^\s+/, '');
-					if (split < 0) {
-						const iso = text.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(.*)$/);
-						if (iso) { time = iso[1]; text = iso[2]; }
-					}
-					if (text.indexOf('logread: ') === 0)
-						text = text.slice(9);
-					const syslog = text.match(/^(?:[A-Za-z]{3}\s+)?([A-Za-z]{3})\s+([0-9]{1,2})\s+([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\s+([0-9]{4}))?\s+(.*)$/);
-					if (syslog && (time === 'SYSLOG' || !time || split < 0 || text !== value)) {
-						const months = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
-						time = syslog[4] ? syslog[4] + '-' + (months[syslog[1]] || '01') + '-' + syslog[2].padStart(2, '0') + ' ' + syslog[3] :
-							syslog[1] + ' ' + syslog[2].padStart(2, '0') + ' ' + syslog[3];
-						text = syslog[5];
-					}
-					const key = time + '\t' + text;
-					if (eventSeen[key])
-						return null;
-					eventSeen[key] = true;
-					return { time: time, text: text };
-				}).filter(Boolean);
+				this._peerEvents = this.parsePeerEvents(eventList);
 				this.refreshEvents();
 			if (container.offsetParent !== null) {
 				const content = this.renderPeers(data, networkList);
@@ -729,6 +704,53 @@ return view.extend({
 			E('div', { class: 'cbi-map-descr', style: 'opacity:0.75;margin-top:0.8em' },
 				_('A peer missing from the local list is not necessarily offline. The event log is stored in /tmp and is cleared on reboot; only changes observed during polling are recorded.'))
 		]);
+	},
+
+	parsePeerEvents(eventList) {
+		const eventSeen = {};
+		return (Array.isArray(eventList) ? eventList : []).slice().reverse().map(function(line) {
+			const value = String(line || '');
+			const split = value.indexOf('\t');
+			let time = split >= 0 ? value.slice(0, split) : '';
+			let text = split >= 0 ? value.slice(split + 1) : value;
+			text = text.replace(/^\s+/, '');
+			if (split < 0) {
+				const iso = text.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(.*)$/);
+				if (iso) { time = iso[1]; text = iso[2]; }
+			}
+			if (text.indexOf('logread: ') === 0)
+				text = text.slice(9);
+			const syslog = text.match(/^(?:[A-Za-z]{3}\s+)?([A-Za-z]{3})\s+([0-9]{1,2})\s+([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\s+([0-9]{4}))?\s+(.*)$/);
+			if (syslog && (time === 'SYSLOG' || !time || split < 0 || text !== value)) {
+				const months = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
+				time = syslog[4] ? syslog[4] + '-' + (months[syslog[1]] || '01') + '-' + syslog[2].padStart(2, '0') + ' ' + syslog[3] :
+					syslog[1] + ' ' + syslog[2].padStart(2, '0') + ' ' + syslog[3];
+				text = syslog[5];
+			}
+			const key = time + '\t' + text;
+			if (eventSeen[key])
+				return null;
+			eventSeen[key] = true;
+			return { time: time, text: text };
+		}).filter(Boolean);
+	},
+
+	refreshEventsFromBackend() {
+		const container = document.getElementById('zerotier-events');
+		if (!container || container.offsetParent === null)
+			return Promise.resolve();
+		if (this._refreshEventsPromise)
+			return this._refreshEventsPromise;
+
+		this._refreshEventsPromise = callGetEvents().then(L.bind(function(res) {
+			this._peerEvents = this.parsePeerEvents(res?.zerotier?.events);
+			this.refreshEvents();
+		}, this)).catch(function(err) {
+			console.debug('luci-app-zerotier getEvents:', err);
+		}).finally(L.bind(function() {
+			this._refreshEventsPromise = null;
+		}, this));
+		return this._refreshEventsPromise;
 	},
 
 	refreshEvents() {
@@ -2069,7 +2091,7 @@ return view.extend({
 				self.refreshTopology();
 			else if (isEvents) {
 				self.refreshEvents();
-				self.refreshPeers();
+				self.refreshEventsFromBackend();
 			}
 		}
 
