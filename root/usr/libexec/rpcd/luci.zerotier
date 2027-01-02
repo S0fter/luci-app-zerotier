@@ -554,11 +554,13 @@ get_devices()
 		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
 		case "$_node" in *[!0-9a-f]*) continue ;; esac
 		printf '%s\t%s\t%s\n' "$_section" "$_network" "$_node" >> "$_tmp/sections"
-		printf 'get %s.%s.name\n' "$CONFIG" "$_node" >> "$_tmp/queries"
-		printf 'get %s.%s.icon_index\n' "$CONFIG" "$_node" >> "$_tmp/queries"
-		printf 'get %s.%s.ipv4\n' "$CONFIG" "$_section" >> "$_tmp/queries"
-		printf 'get %s.%s.ipv6\n' "$CONFIG" "$_section" >> "$_tmp/queries"
-		printf 'get %s.%s.description\n' "$CONFIG" "$_section" >> "$_tmp/queries"
+		{
+			printf 'get %s.%s.name\n' "$CONFIG" "$_node"
+			printf 'get %s.%s.icon_index\n' "$CONFIG" "$_node"
+			printf 'get %s.%s.ipv4\n' "$CONFIG" "$_section"
+			printf 'get %s.%s.ipv6\n' "$CONFIG" "$_section"
+			printf 'get %s.%s.description\n' "$CONFIG" "$_section"
+		} >> "$_tmp/queries"
 	done
 
 	uci -q batch < "$_tmp/queries" > "$_tmp/values" 2>/dev/null
