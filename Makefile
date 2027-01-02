@@ -25,6 +25,10 @@ define luci_zerotier_set_version
 		$(PKG_BUILD_DIR)/root/usr/libexec/rpcd/luci.zerotier
 	$(SED) 's|UI_BUILD_VERSION|$(PKG_VERSION)-$(PKG_RELEASE)|' \
 		$(PKG_BUILD_DIR)/htdocs/luci-static/resources/view/zerotier/overview.js
+	mv $(PKG_BUILD_DIR)/htdocs/luci-static/resources/view/zerotier/overview.js \
+		$(PKG_BUILD_DIR)/htdocs/luci-static/resources/view/zerotier/overview-$(PKG_VERSION)-$(PKG_RELEASE).js
+	$(SED) 's|"path": "zerotier/overview"|"path": "zerotier/overview-$(PKG_VERSION)-$(PKG_RELEASE)"|' \
+		$(PKG_BUILD_DIR)/root/usr/share/luci/menu.d/luci-app-zerotier.json
 endef
 Hooks/Prepare/Post += luci_zerotier_set_version
 
