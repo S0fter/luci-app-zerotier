@@ -553,12 +553,12 @@ get_devices()
 		_node="$(printf '%s' "$_section" | sed 's/.*_//' | tr 'A-F' 'a-f')"
 		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
 		case "$_node" in *[!0-9a-f]*) continue ;; esac
-		printf '%s\\t%s\\t%s\\n' "$_section" "$_network" "$_node" >> "$_tmp/sections"
-		printf 'get %s.%s.name\\n' "$CONFIG" "$_node" >> "$_tmp/queries"
-		printf 'get %s.%s.icon_index\\n' "$CONFIG" "$_node" >> "$_tmp/queries"
-		printf 'get %s.%s.ipv4\\n' "$CONFIG" "$_section" >> "$_tmp/queries"
-		printf 'get %s.%s.ipv6\\n' "$CONFIG" "$_section" >> "$_tmp/queries"
-		printf 'get %s.%s.description\\n' "$CONFIG" "$_section" >> "$_tmp/queries"
+		printf '%s\t%s\t%s\n' "$_section" "$_network" "$_node" >> "$_tmp/sections"
+		printf 'get %s.%s.name\n' "$CONFIG" "$_node" >> "$_tmp/queries"
+		printf 'get %s.%s.icon_index\n' "$CONFIG" "$_node" >> "$_tmp/queries"
+		printf 'get %s.%s.ipv4\n' "$CONFIG" "$_section" >> "$_tmp/queries"
+		printf 'get %s.%s.ipv6\n' "$CONFIG" "$_section" >> "$_tmp/queries"
+		printf 'get %s.%s.description\n' "$CONFIG" "$_section" >> "$_tmp/queries"
 	done
 
 	uci -q batch < "$_tmp/queries" > "$_tmp/values" 2>/dev/null
@@ -567,7 +567,7 @@ get_devices()
 	json_add_object "zerotier"
 	json_add_array "devices"
 	exec 3< "$_tmp/values"
-	while IFS="$(printf '\\t')" read -r _section _network _node; do
+	while IFS="$(printf '\t')" read -r _section _network _node; do
 		_name=""; _icon_index=""; _ipv4=""; _ipv6=""; _description=""
 		IFS= read -r _name <&3 || _name=""
 		IFS= read -r _icon_index <&3 || _icon_index=""
@@ -948,9 +948,9 @@ EOF
 
 	_last="$(cat "$_dir/logread.last" 2>/dev/null)"
 	_year="$(date '+%Y')"
-	_zt_ifaces="$(known_peers_network_pairs | awk -F '\\t' 'NF > 1 && $2 ~ /^[A-Za-z0-9_.-]+$/ && !seen[$2]++ { printf "%s%s", sep, $2; sep = "\\n" }')"
+	_zt_ifaces="$(known_peers_network_pairs | awk -F '\t' 'NF > 1 && $2 ~ /^[A-Za-z0-9_.-]+$/ && !seen[$2]++ { printf "%s%s", sep, $2; sep = "\n" }')"
 	logread 2>/dev/null | awk -v ifaces="$_zt_ifaces" '
-		BEGIN { count = split(ifaces, iface, "\\n") }
+		BEGIN { count = split(ifaces, iface, "\n") }
 		{
 			line = tolower($0)
 			if (line ~ /zerotier/) {
