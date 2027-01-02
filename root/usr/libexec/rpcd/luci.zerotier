@@ -1129,9 +1129,10 @@ get_peers()
 	: > "$_tmp/map"
 	while IFS= read -r _node; do
 		_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
-		case "$_node" in ??????????) ;; *) continue ;; esac
-		case "$_node" in *[!0-9a-f]*) continue ;; esac
+		case "$_node" in ??????????) ;; *) _node="__invalid__" ;; esac
+		case "$_node" in *[!0-9a-f]*) _node="__invalid__" ;; esac
 		printf '%s\n' "$_node" >> "$_tmp/nodes"
+		[ "$_node" != "__invalid__" ] || continue
 		for _field in name icon_index; do
 			_path="$CONFIG.$_node.$_field"
 			if printf '%s\n' "$_uci_dump" | grep -F -q "$_path="; then
