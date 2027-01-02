@@ -13,6 +13,8 @@
 'require tools.widgets as widgets';
 'require zerotier.status as zt';
 
+const uiBuild = 'UI_BUILD_VERSION';
+
 /* UI sizing and layout settings. Adjust these values only. */
 const PEER_ALIAS_MAX_LENGTH = 64;
 const PEER_PING_COUNT = 4;
@@ -568,7 +570,8 @@ return view.extend({
 			]),
 			E('div', { class: 'cbi-map-descr', style: 'text-align:center' }, _('Peers and paths reported by the ZeroTier service.')),
 			E('table', { class: 'table' }, [header, ...rows]),
-			filtered.length ? '' : E('div', { class: 'cbi-map-descr' }, membersOnly ? 'No configured members are currently observed.' : _('No peers.'))
+			filtered.length ? '' : E('div', { class: 'cbi-map-descr' }, membersOnly ? 'No configured members are currently observed.' : _('No peers.')),
+			E('div', { class: 'cbi-map-descr', style: 'text-align:right;font-size:0.85em;opacity:0.7;margin-top:0.35em' }, _('UI build: %s').format(uiBuild))
 		]);
 	},
 
