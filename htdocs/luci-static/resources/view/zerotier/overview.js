@@ -571,7 +571,7 @@ return view.extend({
 			E('div', { class: 'cbi-map-descr', style: 'text-align:center' }, _('Peers and paths reported by the ZeroTier service.')),
 			E('table', { class: 'table' }, [header, ...rows]),
 			filtered.length ? '' : E('div', { class: 'cbi-map-descr' }, membersOnly ? 'No configured members are currently observed.' : _('No peers.')),
-			E('div', { class: 'cbi-map-descr', style: 'text-align:right;font-size:0.85em;opacity:0.7;margin-top:0.35em' }, _('UI build: %s').format(uiBuild))
+			E('div', { class: 'cbi-map-descr', style: 'text-align:right;font-size:0.85em;opacity:0.7;margin-top:0.35em' }, 'UI build: ' + uiBuild)
 		]);
 	},
 
