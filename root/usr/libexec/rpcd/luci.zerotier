@@ -540,42 +540,60 @@ update_peer_descriptions()
 get_devices()
 {
 	local _section _network _node _name _ipv4 _ipv6 _icon_index _description _sections
-	local _tmp
+	local _field _path _dump _tmp _value
 	_tmp="$(mktemp -d /tmp/luci-zerotier-devices.XXXXXX 2>/dev/null)" || { json_error "Unable to create device workspace"; return 1; }
 
-	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
+	_dump="$(uci -q show "$CONFIG" 2>/dev/null)"
+	_sections="$(printf '%s\n' "$_dump" | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
 	: > "$_tmp/sections"
 	: > "$_tmp/queries"
+	: > "$_tmp/map"
 
 	for _section in $_sections; do
 		case "$_section" in ????????????????_??????????) ;; *) continue ;; esac
-		_network="$(printf '%s' "$_section" | sed 's/_.*//')"
-		_node="$(printf '%s' "$_section" | sed 's/.*_//' | tr 'A-F' 'a-f')"
+		_network="${_section%%_*}"
+		_node="${_section#*_}"
+		_node="$(printf '%s' "$_node" | tr 'A-F' 'a-f')"
 		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
 		case "$_node" in *[!0-9a-f]*) continue ;; esac
 		printf '%s\t%s\t%s\n' "$_section" "$_network" "$_node" >> "$_tmp/sections"
-		{
-			printf 'get %s.%s.name\n' "$CONFIG" "$_node"
-			printf 'get %s.%s.icon_index\n' "$CONFIG" "$_node"
-			printf 'get %s.%s.ipv4\n' "$CONFIG" "$_section"
-			printf 'get %s.%s.ipv6\n' "$CONFIG" "$_section"
-			printf 'get %s.%s.description\n' "$CONFIG" "$_section"
-		} >> "$_tmp/queries"
+
+		for _field in name icon_index; do
+			_path="$CONFIG.$_node.$_field"
+			if printf '%s\n' "$_dump" | grep -F -q "$_path="; then
+				printf 'get %s\n' "$_path" >> "$_tmp/queries"
+				printf '%s\t%s\n' "$_section" "$_field" >> "$_tmp/map"
+			fi
+		done
+		for _field in ipv4 ipv6 description; do
+			_path="$CONFIG.$_section.$_field"
+			if printf '%s\n' "$_dump" | grep -F -q "$_path="; then
+				printf 'get %s\n' "$_path" >> "$_tmp/queries"
+				printf '%s\t%s\n' "$_section" "$_field" >> "$_tmp/map"
+			fi
+		done
 	done
 
 	uci -q batch < "$_tmp/queries" > "$_tmp/values" 2>/dev/null
+	exec 3< "$_tmp/map"
+	exec 4< "$_tmp/values"
+	while IFS="$(printf '\t')" read -r _section _field <&3; do
+		_value=""
+		IFS= read -r _value <&4 || _value=""
+		printf '%s' "$_value" > "$_tmp/$_section.$_field"
+	done
+	exec 3<&-
+	exec 4<&-
 
 	json_init
 	json_add_object "zerotier"
 	json_add_array "devices"
-	exec 3< "$_tmp/values"
 	while IFS="$(printf '\t')" read -r _section _network _node; do
-		_name=""; _icon_index=""; _ipv4=""; _ipv6=""; _description=""
-		IFS= read -r _name <&3 || _name=""
-		IFS= read -r _icon_index <&3 || _icon_index=""
-		IFS= read -r _ipv4 <&3 || _ipv4=""
-		IFS= read -r _ipv6 <&3 || _ipv6=""
-		IFS= read -r _description <&3 || _description=""
+		_name="$(cat "$_tmp/$_section.name" 2>/dev/null)"
+		_icon_index="$(cat "$_tmp/$_section.icon_index" 2>/dev/null)"
+		_ipv4="$(cat "$_tmp/$_section.ipv4" 2>/dev/null)"
+		_ipv6="$(cat "$_tmp/$_section.ipv6" 2>/dev/null)"
+		_description="$(cat "$_tmp/$_section.description" 2>/dev/null)"
 		case "$_icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) _icon_index=0 ;; esac
 		json_add_object ""
 		json_add_string "network_id" "$_network"
@@ -587,7 +605,6 @@ get_devices()
 		json_add_int "icon_index" "$_icon_index"
 		json_close_object
 	done < "$_tmp/sections"
-	exec 3<&-
 	json_close_array
 	json_close_object
 	json_dump
