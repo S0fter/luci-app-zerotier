@@ -540,10 +540,10 @@ update_peer_descriptions()
 get_devices()
 {
 	local _section _network _node _name _ipv4 _ipv6 _icon_index _description _sections
-	local _tmp="/tmp/luci-zerotier-devices.$"
+	local _tmp
+	_tmp="$(mktemp -d /tmp/luci-zerotier-devices.XXXXXX 2>/dev/null)" || { json_error "Unable to create device workspace"; return 1; }
 
 	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
-	mkdir "$_tmp" 2>/dev/null || { json_error "Unable to create device workspace"; return 1; }
 	: > "$_tmp/sections"
 	: > "$_tmp/queries"
 
