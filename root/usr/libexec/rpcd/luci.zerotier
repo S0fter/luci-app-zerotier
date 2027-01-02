@@ -540,21 +540,40 @@ update_peer_descriptions()
 get_devices()
 {
 	local _section _network _node _name _ipv4 _ipv6 _icon_index _description _sections
+	local _tmp="/tmp/luci-zerotier-devices.$"
+
 	_sections="$(uci -q show "$CONFIG" 2>/dev/null | sed -n "s/^$CONFIG\\.\\([^.=]*\\)=network_peer$/\\1/p")"
-	json_init
-	json_add_object "zerotier"
-	json_add_array "devices"
+	mkdir "$_tmp" 2>/dev/null || { json_error "Unable to create device workspace"; return 1; }
+	: > "$_tmp/sections"
+	: > "$_tmp/queries"
+
 	for _section in $_sections; do
 		case "$_section" in ????????????????_??????????) ;; *) continue ;; esac
 		_network="$(printf '%s' "$_section" | sed 's/_.*//')"
 		_node="$(printf '%s' "$_section" | sed 's/.*_//' | tr 'A-F' 'a-f')"
 		case "$_network" in *[!0-9a-fA-F]*) continue ;; esac
 		case "$_node" in *[!0-9a-f]*) continue ;; esac
-		_name="$(uci -q get "$CONFIG.$_node.name" 2>/dev/null)"
-		_icon_index="$(uci -q get "$CONFIG.$_node.icon_index" 2>/dev/null)"
-		_ipv4="$(uci -q get "$CONFIG.$_section.ipv4" 2>/dev/null)"
-		_ipv6="$(uci -q get "$CONFIG.$_section.ipv6" 2>/dev/null)"
-		_description="$(uci -q get "$CONFIG.$_section.description" 2>/dev/null)"
+		printf '%s\\t%s\\t%s\\n' "$_section" "$_network" "$_node" >> "$_tmp/sections"
+		printf 'get %s.%s.name\\n' "$CONFIG" "$_node" >> "$_tmp/queries"
+		printf 'get %s.%s.icon_index\\n' "$CONFIG" "$_node" >> "$_tmp/queries"
+		printf 'get %s.%s.ipv4\\n' "$CONFIG" "$_section" >> "$_tmp/queries"
+		printf 'get %s.%s.ipv6\\n' "$CONFIG" "$_section" >> "$_tmp/queries"
+		printf 'get %s.%s.description\\n' "$CONFIG" "$_section" >> "$_tmp/queries"
+	done
+
+	uci -q batch < "$_tmp/queries" > "$_tmp/values" 2>/dev/null
+
+	json_init
+	json_add_object "zerotier"
+	json_add_array "devices"
+	exec 3< "$_tmp/values"
+	while IFS="$(printf '\\t')" read -r _section _network _node; do
+		_name=""; _icon_index=""; _ipv4=""; _ipv6=""; _description=""
+		IFS= read -r _name <&3 || _name=""
+		IFS= read -r _icon_index <&3 || _icon_index=""
+		IFS= read -r _ipv4 <&3 || _ipv4=""
+		IFS= read -r _ipv6 <&3 || _ipv6=""
+		IFS= read -r _description <&3 || _description=""
 		case "$_icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) _icon_index=0 ;; esac
 		json_add_object ""
 		json_add_string "network_id" "$_network"
@@ -565,11 +584,13 @@ get_devices()
 		json_add_string "description" "$_description"
 		json_add_int "icon_index" "$_icon_index"
 		json_close_object
-	done
+	done < "$_tmp/sections"
+	exec 3<&-
 	json_close_array
 	json_close_object
 	json_dump
 	json_cleanup
+	rm -rf "$_tmp"
 }
 
 set_device()
@@ -1107,7 +1128,17 @@ get_peers()
 	json_set_namespace "input"
 	local _index=1 _ipath
 	local address version role tunneled latency link preferred active expired alias network_ids icon_index member _network _peer_node
-	local _path_address _path_active _path_expired
+	local _path_address _path_active _path_expired _member_nodes
+	_member_nodes="$(uci -q show "$CONFIG" 2>/dev/null | awk -F '[.=]' '
+		$1 == "zerotier" && $3 == "network_peer" {
+			section = $2
+			if (length(section) == 27 && substr(section, 17, 1) == "_") {
+				node = tolower(substr(section, 18))
+				if (length(node) == 10 && node !~ /[^0-9a-f]/ && !seen[node]++)
+					printf "%s ", node
+			}
+		}
+	')"
 	while json_is_a "$_index" object; do
 		json_select "$_index"
 		json_get_vars address version role tunneled latency
@@ -1162,7 +1193,7 @@ get_peers()
 		icon_index="$(uci -q get "$CONFIG.$_peer_node.icon_index" 2>/dev/null)"
 		case "$icon_index" in 0|1|2|3|4|5|6|7|8|9|10|11) ;; *) icon_index=0 ;; esac
 		json_add_int "icon_index" "$icon_index"
-		peer_is_member "$address" && member=1 || member=0
+		case " $_member_nodes " in *" $_peer_node "*) member=1 ;; *) member=0 ;; esac
 		json_add_boolean "member" "$member"
 		local _known_address
 		_known_address="$(neighbor_cache_addresses "$address")"
